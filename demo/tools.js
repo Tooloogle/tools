@@ -161,7 +161,9 @@ const tools = [
     "xml-to-yaml-converter",
     "yaml-to-json-converter",
     "yaml-to-xml-converter",
-    "yaml-validator"
+    "yaml-validator",
+    "color-blindness-simulator",
+    "color-shade-generator"
 ];
 
 if (typeof window !== "undefined") {
