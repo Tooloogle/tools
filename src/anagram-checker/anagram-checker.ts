@@ -25,11 +25,11 @@ export class AnagramChecker extends WebComponentBase {
 
     override render() {
         return html`
-            <div class="space-y-4">
+            <div class="space-y-4" >
                 <div>
-                    <label class="block mb-2 font-semibold">First Word/Phrase:</label>
+                    <label class="block mb-12 font-bold" >First Word/Phrase:</label>
                     <input
-                        type="text"
+                        type="Text"
                         class="form-input w-full"
                         placeholder="Enter first word or phrase..."
                         .value=${this.text1}
@@ -37,7 +37,7 @@ export class AnagramChecker extends WebComponentBase {
                     />
                 </div>
                 <div>
-                    <label class="block mb-2 font-semibold">Second Word/Phrase:</label>
+                    <label class="block mb-2 font-bold">Second Word/Phrase:</label>
                     <input
                         type="text"
                         class="form-input w-full"
