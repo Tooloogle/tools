@@ -1,116 +1,186 @@
-import { LitElement } from 'lit';
-import { ColorBlindnessSimulator } from './color-blindness-simulator.js';
+import { ColorBlindnessSimulator } from "./color-blindness-simulator.js";
 
-describe('ColorBlindnessSimulator', () => {
+describe("ColorBlindnessSimulator", () => {
+    let element: ColorBlindnessSimulator;
 
-  let element: ColorBlindnessSimulator;
+    beforeEach(async () => {
+        // Mock browser object URL methods for JSDOM
+        URL.createObjectURL = () => "blob:test-image";
+        URL.revokeObjectURL = () => undefined;
 
-  beforeEach(async () => {
-    element = await fixture<ColorBlindnessSimulator>(
-      html`<color-blindness-simulator></color-blindness-simulator>`
-    );
-  });
+        element = document.createElement(
+            "color-blindness-simulator",
+        ) as ColorBlindnessSimulator;
 
-  it('should create the component', () => {
-    expect(element).to.exist;
-  });
+        document.body.appendChild(element);
+        await element.updateComplete;
+    });
 
-  it('should have normal vision selected by default', () => {
-    expect(element.selectedMode).to.equal('normal');
-  });
+    afterEach(() => {
+        if (element?.isConnected) {
+            element.remove();
+        }
+    });
 
-  it('should display the component heading', () => {
-    const heading = element.renderRoot.querySelector('h1');
+    it("should create the component", () => {
+        expect(element).toBeDefined();
+        expect(element).toBeInstanceOf(ColorBlindnessSimulator);
+    });
 
-    expect(heading?.textContent).to.contain(
-      'Color Blindness Simulator'
-    );
-  });
+    it("should select normal vision by default", () => {
+        expect(element.selectedMode).toBe("normal");
+    });
 
-  it('should display the image upload input', () => {
-    const input = element.renderRoot.querySelector(
-      'input[type="file"]'
-    );
+    it("should display the image upload input", () => {
+        const input = element.renderRoot.querySelector('input[type="file"]');
+        expect(input).not.toBeNull();
+    });
 
-    expect(input).to.exist;
-  });
+    it("should display the upload label", () => {
+        expect(element.renderRoot.textContent).toContain("Upload your image");
+    });
 
-  it('should display all seven vision options', () => {
-    const options = element.renderRoot.querySelectorAll(
-      '#visionType option'
-    );
+    it("should hide image controls before uploading", () => {
+        expect(element.renderRoot.querySelector("select")).toBeNull();
+        expect(element.renderRoot.querySelector("canvas")).toBeNull();
+    });
 
-    expect(options.length).to.equal(7);
-  });
+    it("should display all seven vision options", async () => {
+        element.originalImage = new Image();
+        await element.updateComplete;
 
-  it('should display the empty state initially', () => {
-    const emptyState = element.renderRoot.querySelector(
-      '.empty-state'
-    );
+        const options = element.renderRoot.querySelectorAll("select option");
+        expect(options).toHaveLength(7);
+    });
 
-    expect(emptyState).to.exist;
-  });
+    it("should display vision mode options", async () => {
+        element.originalImage = new Image();
+        await element.updateComplete;
 
-  it('should reset the selected mode to normal', async () => {
-    element.selectedMode = 'protanopia';
+        const text = element.renderRoot.textContent ?? "";
 
-    await element.resetImage();
+        expect(text).toContain("Protanopia");
+        expect(text).toContain("Deuteranopia");
+        expect(text).toContain("Tritanopia");
+    });
 
-    expect(element.selectedMode).to.equal('normal');
-  });
+    it("should reset the selected mode to normal", async () => {
+        element.selectedMode = "protanopia";
 
-  it('should clear the uploaded image', () => {
-    element.originalImageUrl = 'blob:test-image';
-    element.selectedMode = 'deuteranopia';
+        await element.resetImage();
+        await element.updateComplete;
 
-    element.clearImage();
+        expect(element.selectedMode).toBe("normal");
+    });
 
-    expect(element.originalImageUrl).to.equal('');
-    expect(element.originalImage).to.equal(null);
-    expect(element.selectedMode).to.equal('normal');
-  });
+    it("should clear the uploaded image", async () => {
+        element.originalImageUrl = "blob:test-image";
+        element.originalImage = new Image();
+        element.selectedMode = "deuteranopia";
 
-  it('should clamp RGB values between 0 and 255', () => {
-    const clamp = (element as any).clampColor;
+        element.clearImage();
+        await element.updateComplete;
 
-    expect(clamp.call(element, -20)).to.equal(0);
-    expect(clamp.call(element, 300)).to.equal(255);
-    expect(clamp.call(element, 120)).to.equal(120);
-  });
+        expect(element.originalImageUrl).toBe("");
+        expect(element.originalImage).toBeNull();
+        expect(element.selectedMode).toBe("normal");
+    });
 
-  it('should return a transformation matrix for protanopia', () => {
-    const getMatrix = (element as any).getTransformationMatrix;
+    it("should clamp RGB values between 0 and 255", () => {
+        const clamp = (element as any).clampColor;
 
-    const matrix = getMatrix.call(element, 'protanopia');
+        expect(clamp.call(element, -20)).toBe(0);
+        expect(clamp.call(element, 128)).toBe(128);
+        expect(clamp.call(element, 300)).toBe(255);
+    });
 
-    expect(matrix).to.have.length(3);
-    expect(matrix[0]).to.have.length(3);
-  });
+    it("should return a 3x3 protanopia matrix", () => {
+        const getMatrix = (element as any).getTransformationMatrix;
+        const matrix = getMatrix.call(element, "protanopia");
 
-  it('should return a transformation matrix for deuteranopia', () => {
-    const getMatrix = (element as any).getTransformationMatrix;
+        expect(matrix).toHaveLength(3);
 
-    const matrix = getMatrix.call(element, 'deuteranopia');
+        matrix.forEach((row: number[]) => {
+            expect(row).toHaveLength(3);
+        });
+    });
 
-    expect(matrix).to.have.length(3);
-    expect(matrix[1]).to.have.length(3);
-  });
+    it("should return a 3x3 deuteranopia matrix", () => {
+        const getMatrix = (element as any).getTransformationMatrix;
+        const matrix = getMatrix.call(element, "deuteranopia");
 
-  it('should return a transformation matrix for tritanopia', () => {
-    const getMatrix = (element as any).getTransformationMatrix;
+        expect(matrix).toHaveLength(3);
 
-    const matrix = getMatrix.call(element, 'tritanopia');
+        matrix.forEach((row: number[]) => {
+            expect(row).toHaveLength(3);
+        });
+    });
 
-    expect(matrix).to.have.length(3);
-    expect(matrix[2]).to.have.length(3);
-  });
+    it("should return a 3x3 tritanopia matrix", () => {
+        const getMatrix = (element as any).getTransformationMatrix;
+        const matrix = getMatrix.call(element, "tritanopia");
 
-  it('should display the supported vision types section', () => {
-    const section = element.renderRoot.querySelector(
-      '.types-section'
-    );
+        expect(matrix).toHaveLength(3);
 
-    expect(section).to.exist;
-  });
+        matrix.forEach((row: number[]) => {
+            expect(row).toHaveLength(3);
+        });
+    });
 
+    it("should render the Reset button", async () => {
+        element.originalImage = new Image();
+        await element.updateComplete;
+
+        expect(element.renderRoot.textContent).toContain("Reset");
+    });
+
+    it("should render the Download button", async () => {
+        element.originalImage = new Image();
+        await element.updateComplete;
+
+        expect(element.renderRoot.textContent).toContain("Download");
+    });
+
+    it("should render the Clear button", async () => {
+        element.originalImage = new Image();
+        await element.updateComplete;
+
+        expect(element.renderRoot.textContent).toContain("Clear");
+    });
+
+    it("should convert sRGB values to linear RGB", () => {
+        expect((element as any).srgbToLinear(0)).toBe(0);
+        expect((element as any).srgbToLinear(255)).toBe(1);
+    });
+
+    it("should convert linear RGB values to sRGB", () => {
+        expect((element as any).linearToSrgb(0)).toBeCloseTo(0);
+        expect((element as any).linearToSrgb(1)).toBeCloseTo(1);
+    });
+
+    it("should transform pure red correctly in protanopia mode", () => {
+        const pixels = new Uint8ClampedArray([255, 0, 0, 255]);
+        const matrix = (element as any).getTransformationMatrix("protanopia");
+
+        (element as any).transformPixels(pixels, matrix);
+
+        expect(pixels[0]).toBeCloseTo(109, 0);
+        expect(pixels[1]).toBeCloseTo(95, 0);
+        expect(pixels[2]).toBe(0);
+        expect(pixels[3]).toBe(255);
+    });
+
+    it("should preserve alpha values during color transformation", () => {
+        const pixels = new Uint8ClampedArray([
+            255, 0, 0, 128,
+            0, 255, 0, 64,
+        ]);
+
+        const matrix = (element as any).getTransformationMatrix("protanopia");
+
+        (element as any).transformPixels(pixels, matrix);
+
+        expect(pixels[3]).toBe(128);
+        expect(pixels[7]).toBe(64);
+    });
 });

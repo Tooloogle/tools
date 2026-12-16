@@ -19,6 +19,8 @@ const tools = [
     "color-name-finder",
     "compound-interest-calculator",
     "countdown-timer",
+    "color-blindness-simulator",
+    "color-shade-generator",
     "credit-card-validator",
     "css-beautifier",
     "css-border-radius-generator",
@@ -161,9 +163,7 @@ const tools = [
     "xml-to-yaml-converter",
     "yaml-to-json-converter",
     "yaml-to-xml-converter",
-    "yaml-validator",
-    "color-blindness-simulator",
-    "color-shade-generator"
+    "yaml-validator"
 ];
 
 if (typeof window !== "undefined") {
