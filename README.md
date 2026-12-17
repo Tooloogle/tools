@@ -31,10 +31,13 @@ For server-side prerendering see the [SSR section](#server-side-rendering-ssr) b
 The `@tooloogle/tools` package includes a large collection of self-contained tool web components built with Lit (currently 158). A representative selection is highlighted below — see [demo/tools.js](demo/tools.js) for the full list, or browse them live at [tooloogle.com](https://www.tooloogle.com).
 
 - `age-calculator`: An intuitive online tool that swiftly calculates a person's age based on their birthdate, enabling users to effortlessly determine their current age or calculate the age difference between two dates.
+- `christmas-countdown`: Live countdown to the next Christmas (Dec 25) in days, hours, minutes and seconds.
 - `direct-to-whatsapp`: A handy online tool that enables users to send WhatsApp messages to any phone number without the need to save the contact in their mobile device, simplifying the process of initiating conversations and facilitating quick communication.
 - `email-validator`: A simple yet effective tool for validating email addresses, ensuring they are properly formatted and belong to existing domains, helping users maintain clean and reliable email lists.
 - `date-format`: A versatile tool that allows users to convert dates between different formats easily, supporting various common styles to ensure compatibility with different applications and systems.
 - `gold-purity-calculator`: A specialized tool that calculates the purity of gold based on karat values, providing users with a clear understanding of the percentage of pure gold in their jewelry or materials.
+- `new-year-countdown`: Live countdown to New Year 2027 in days, hours, minutes and seconds.
+- `secret-santa-picker`: Randomly assigns Secret Santa pairs (nobody draws themselves), with reveal controls and a one-tap WhatsApp share for each participant.
 - `url-encoder-decoder`: An essential tool for encoding and decoding URLs, ensuring proper formatting for web development and API interactions, making it easier to share and manipulate web addresses.
 - `password-generator`: A secure password generator that allows users to create strong passwords based on specific criteria such as length, complexity, and character types, enhancing online security.
 - `temperature-converter`: A user-friendly tool for converting temperatures between Celsius, Fahrenheit, and Kelvin, making it easy for users to switch between different temperature scales.
