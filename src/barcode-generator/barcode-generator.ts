@@ -9,7 +9,7 @@ import JsBarcode from 'jsbarcode';
 export class BarcodeGenerator extends WebComponentBase {
     static override styles = [WebComponentBase.styles, barcodeGeneratorStyles];
 
-    @property({ type: String }) inputText = '123456789012';
+    @property({ type: String }) inputText = 'Eg.1234567';
     @property({ type: String }) format = 'CODE128';
     @property({ type: String }) error = '';
 
@@ -45,11 +45,10 @@ export class BarcodeGenerator extends WebComponentBase {
         return html`
             <div class="space-y-4">
                 <div>
-                    <label class="block mb-2 font-semibold">Barcode Text:</label>
+                    <label class="block mb-14 font-semibold">Barcode Text:</label>
                     <input
                         type="text"
                         class="form-input w-full"
-                        placeholder="Enter text or number..."
                         .value=${this.inputText}
                         @input=${(e: Event) => { this.inputText = (e.target as HTMLInputElement).value; }}
                     />

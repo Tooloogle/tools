@@ -19,6 +19,8 @@ const tools = [
     "color-name-finder",
     "compound-interest-calculator",
     "countdown-timer",
+    "color-blindness-simulator",
+    "color-shade-generator",
     "credit-card-validator",
     "css-beautifier",
     "css-border-radius-generator",
