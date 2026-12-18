@@ -60,7 +60,7 @@ export class SecretSantaPicker extends WebComponentBase {
                     <textarea
                         class="form-textarea"
                         rows="6"
-                        placeholder="Asha&#10;Ravi&#10;Meera&#10;Kabir"
+                        placeholder="Chris&#10;Maria&#10;David&#10;Sophia"
                         .value=${this.input}
                         @input=${this.onInput}></textarea>
                 </label>
