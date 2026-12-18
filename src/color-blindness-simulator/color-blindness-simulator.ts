@@ -36,11 +36,9 @@ export class ColorBlindnessSimulator extends WebComponentBase {
     this.pendingUploadUrls.forEach(url => URL.revokeObjectURL(url));
     this.pendingUploadUrls.clear();
   }
-
   private revokePendingUpload(url: string): void {
     if (this.pendingUploadUrls.delete(url)) {URL.revokeObjectURL(url);}
   }
-
   async handleImageUpload(event: Event): Promise<void> {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -86,16 +84,18 @@ export class ColorBlindnessSimulator extends WebComponentBase {
       if (generation === this.uploadGeneration) {this.isProcessing = false;}
     }
   }
-
-  override disconnectedCallback(): void {
-    this.releasePreviousImage();
+  override disconnectedCallback(): void { 
+    this.uploadGeneration++;     // Invalidate any upload that is still being processed. 
+    this.revokePendingUploads();    // Release URLs belonging to pending uploads.
+    this.isProcessing = false;      // Stop the processing indicator   
+    this.releasePreviousImage();      // Release the currently active image.
+    this.originalImageUrl = '';      // Clear references to the released image.
+    this.originalImage = null;
     super.disconnectedCallback();
   }
-
   private releasePreviousImage(): void {
     if (this.originalImageUrl) {URL.revokeObjectURL(this.originalImageUrl);}
   }
-
   async handleModeChange(event: Event): Promise<void> {
     this.selectedMode = (event.currentTarget as HTMLSelectElement).value as VisionType;
     if (!this.originalImage) {return;}
@@ -103,7 +103,6 @@ export class ColorBlindnessSimulator extends WebComponentBase {
     await this.updateComplete;
     this.simulateColorBlindness();
   }
-
   simulateColorBlindness(): void {
     if (!this.originalImage) {return;}
 
@@ -126,7 +125,6 @@ export class ColorBlindnessSimulator extends WebComponentBase {
       this.isProcessing = false;
     }
   }
-
   private getCanvas(): HTMLCanvasElement | null {
     return this.renderRoot.querySelector<HTMLCanvasElement>('#simulatedCanvas');
   }
@@ -138,7 +136,6 @@ export class ColorBlindnessSimulator extends WebComponentBase {
     canvas.height = this.originalImage.naturalHeight;
     context.drawImage(this.originalImage, 0, 0);
   }
-
   private applyColorTransformation(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D): void {
     const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
     const matrix = this.getTransformationMatrix(this.selectedMode);
@@ -158,28 +155,23 @@ export class ColorBlindnessSimulator extends WebComponentBase {
       pixels[i + 2] = Math.round(this.linearToSrgb(transformedBlue) * 255);
     }
   }
-
   private srgbToLinear(value: number): number {
     const normalized = value / 255;
     return normalized <= 0.04045 ? normalized / 12.92 : Math.pow((normalized + 0.055) / 1.055, 2.4);
   }
-
   public clampColor(value: number): number {
     return Math.min(255, Math.max(0, value));
   }
-
   private linearToSrgb(value: number): number {
     const clamped = Math.min(1, Math.max(0, value));
     return clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
   }
-
   private getTransformationMatrix(mode: VisionType): number[][] {
     const baseMatrix = this.getBaseMatrix(mode);
     const severity = this.severity[mode] ?? 1;
     const identity = this.getIdentityMatrix();
     return baseMatrix.map((row, r) => row.map((value, c) => identity[r][c] * (1 - severity) + value * severity));
   }
-
   private getBaseMatrix(mode: VisionType): number[][] {
     if (mode === 'protanopia' || mode === 'protanomaly') {return this.matrices.protanopia;}
 
@@ -187,11 +179,9 @@ export class ColorBlindnessSimulator extends WebComponentBase {
 
     return this.matrices.tritanopia;
   }
-
   private getIdentityMatrix(): number[][] {
     return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   }
-
   async resetImage(): Promise<void> {
     this.selectedMode = 'normal';
     this.errorMessage = '';
@@ -200,7 +190,6 @@ export class ColorBlindnessSimulator extends WebComponentBase {
     await this.updateComplete;
     this.simulateColorBlindness();
   }
-
   clearImage(): void {
     this.uploadGeneration++;
     this.revokePendingUploads();
@@ -211,7 +200,6 @@ export class ColorBlindnessSimulator extends WebComponentBase {
     this.isProcessing = false;
     this.errorMessage = '';
   }
-
   downloadImage(): void {
     const canvas = this.getCanvas();
     if (!canvas || !this.originalImage) {

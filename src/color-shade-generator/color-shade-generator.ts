@@ -1,6 +1,7 @@
 import { html, PropertyValues, TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { WebComponentBase } from "../_web-component/WebComponentBase.js";
+import colorShadeGeneratorStyles from "./color-shade-generator.css.js";
 
 interface ColorItem {
     hex: string; rgb: string; hsl: string;
@@ -9,7 +10,7 @@ interface ColorItem {
 
 @customElement("color-shade-generator")
 export class ColorShadeGenerator extends WebComponentBase {
-    static override styles = [WebComponentBase.styles];
+    static override styles = [WebComponentBase.styles,colorShadeGeneratorStyles];
     @property({ type: String }) baseColor = "#CB931A";
     @property({ type: Array }) tints: ColorItem[] = [];
     @property({ type: Array }) shades: ColorItem[] = [];
@@ -223,6 +224,11 @@ export class ColorShadeGenerator extends WebComponentBase {
     private resetPalette(): void {
         this.baseColor = "#CB931A";
         this.steps = 4;
+        this.errorMessage = "";
+        const input = this.renderRoot.querySelector<HTMLInputElement>('input[type="text"]');
+        if (input) {
+            input.value = this.baseColor;
+        }
     }
     private renderColorInputs(valid: boolean): TemplateResult {
         return html`<div style="display:flex;align-items:center;gap:10px;">
