@@ -19,9 +19,12 @@ export function parseNames(input: string): string[] {
 }
 
 /** Random cyclic assignment: everyone gives and receives exactly once, nobody draws themselves. */
-export function drawSecretSanta(names: string[], random: () => number = Math.random): SantaPair[] {
+export function drawSecretSanta(
+    names: string[],
+    random: () => number = Math.random,
+): SantaPair[] {
     if (names.length < 3) {
-        throw new Error('Add at least 3 unique names.');
+        throw new Error("Add at least 3 unique names.");
     }
 
     const order = [...names];
@@ -30,5 +33,15 @@ export function drawSecretSanta(names: string[], random: () => number = Math.ran
         [order[i], order[j]] = [order[j], order[i]];
     }
 
-    return order.map((giver, i) => ({ giver, receiver: order[(i + 1) % order.length] }));
+    // Build the cycle, then return pairs in the caller's original order so the
+    // row order doesn't reveal who gives to whom.
+    const receiverOf = new Map<string, string>();
+    order.forEach((giver, i) =>
+        receiverOf.set(giver, order[(i + 1) % order.length]),
+    );
+
+    return names.map((giver) => ({
+        giver,
+        receiver: receiverOf.get(giver) as string,
+    }));
 }

@@ -46,7 +46,10 @@ export class SecretSantaPicker extends WebComponentBase {
     }
 
     private shareUrl(pair: SantaPair) {
-        return buildWhatsAppUrl('', `Hi ${pair.giver}! Your Secret Santa is: ${pair.receiver} 🎅🎁 Keep it a secret!`);
+        return buildWhatsAppUrl(
+            "",
+            `Hi ${pair.giver}! You are the Secret Santa for ${pair.receiver} \u{1F385}\u{1F381} Keep it a secret!`,
+        );
     }
 
     override render() {
