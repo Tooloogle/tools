@@ -96,7 +96,7 @@ export class FullscreenController implements ReactiveController {
     }
 
     enter(): Promise<void> {
-        if (!isBrowser() || this.mode) {
+        if (!isBrowser() || this.mode || !this.host.isConnected) {
             return Promise.resolve();
         }
 
