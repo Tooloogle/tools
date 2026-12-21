@@ -196,18 +196,116 @@ describe('FullscreenController', () => {
                 expect(host.changes).toEqual([]);
             });
 
-            it('allows a new entry after the cancelled one', async () => {
+            it('reuses the request in flight when entering again', async () => {
                 const api = mockNativeApi(true);
                 const settle = deferRequest(api);
                 const { host } = await mount();
+                const first = host.fullscreen.enter();
+                await host.fullscreen.exit();
+                const second = host.fullscreen.enter();
+                expect(api.request).toHaveBeenCalledTimes(1);
+                settle().resolve();
+                await Promise.all([first, second]);
+                expect(host.fullscreen.mode).toBe('native');
+                expect(api.exit).not.toHaveBeenCalled();
+            });
+
+            it('discards a late grant after enter and exit are repeated while it is in flight', async () => {
+                const api = mockNativeApi(true);
+                const settle = deferRequest(api);
+                const { host } = await mount();
+                const first = host.fullscreen.enter();
+                await host.fullscreen.exit();
+                const second = host.fullscreen.enter();
+                await host.fullscreen.exit();
+                settle().resolve();
+                await Promise.all([first, second]);
+                expect(api.request).toHaveBeenCalledTimes(1);
+                expect(document.fullscreenElement).toBeNull();
+                expect(host.fullscreen.active).toBe(false);
+                expect(host.changes).toEqual([]);
+            });
+
+            it('keeps the overlay when a grant nobody is waiting for arrives', async () => {
+                const api = mockNativeApi(true);
+                const settle = deferRequest(api);
+                const { host, panel } = await mount();
                 const entering = host.fullscreen.enter();
                 await host.fullscreen.exit();
-                await host.fullscreen.enter();
-                expect(host.fullscreen.mode).toBe('native');
+                const reentering = host.fullscreen.enter();
                 settle().reject();
-                await entering;
-                expect(host.fullscreen.mode).toBe('native');
+                await Promise.all([entering, reentering]);
+                expect(host.fullscreen.mode).toBe('overlay');
+
+                // The browser grants an earlier request late.
+                await (api.request.getMockImplementation() as (this: Element) => Promise<void>).call(panel);
+                expect(document.fullscreenElement).toBeNull();
+                expect(host.fullscreen.mode).toBe('overlay');
+                await host.fullscreen.exit();
+                expect(document.documentElement.style.overflow).toBe('');
             });
+        });
+    });
+
+    describe('legacy prefixed API that returns nothing', () => {
+        type WebkitDoc = { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null };
+        type WebkitEl = { webkitRequestFullscreen?: () => void };
+
+        function mockWebkitApi(grant: boolean | null) {
+            let current: Element | null = null;
+            Object.defineProperty(document, 'webkitFullscreenEnabled', { configurable: true, get: () => true });
+            Object.defineProperty(document, 'webkitFullscreenElement', { configurable: true, get: () => current });
+            (HTMLElement.prototype as WebkitEl).webkitRequestFullscreen = function (this: Element) {
+                setTimeout(() => {
+                    if (grant === null) {
+                        return;
+                    }
+
+                    if (grant) {
+                        current = (this.getRootNode() as ShadowRoot).host ?? this;
+                    }
+
+                    document.dispatchEvent(new Event(grant ? 'webkitfullscreenchange' : 'webkitfullscreenerror'));
+                }, 0);
+            };
+        }
+
+        afterEach(() => {
+            delete (HTMLElement.prototype as WebkitEl).webkitRequestFullscreen;
+            delete (document as WebkitDoc).webkitFullscreenEnabled;
+            delete (document as WebkitDoc).webkitFullscreenElement;
+        });
+
+        it('falls back to the overlay when the request fails asynchronously', async () => {
+            mockWebkitApi(false);
+            const { host } = await mount();
+            expect(host.fullscreen.nativeSupported).toBe(true);
+            await host.fullscreen.enter();
+            expect(host.fullscreen.mode).toBe('overlay');
+        });
+
+        it('stops listening for the request when the host disconnects', async () => {
+            mockWebkitApi(null);
+            const removed: string[] = [];
+            const remove = document.removeEventListener.bind(document);
+            document.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions) => {
+                removed.push(type);
+                remove(type, listener, options);
+            }) as typeof document.removeEventListener;
+            const { host } = await mount();
+            const entering = host.fullscreen.enter();
+            host.remove();
+            await entering;
+            delete (document as Partial<Document>).removeEventListener;
+            expect(removed).toEqual(expect.arrayContaining(['webkitfullscreenchange', 'webkitfullscreenerror']));
+            expect(host.fullscreen.active).toBe(false);
+        });
+
+        it('enters native mode only once the change event confirms it', async () => {
+            mockWebkitApi(true);
+            const { host } = await mount();
+            await host.fullscreen.enter();
+            expect(host.fullscreen.mode).toBe('native');
         });
     });
 
