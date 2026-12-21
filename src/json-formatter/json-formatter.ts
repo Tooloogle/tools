@@ -1,4 +1,4 @@
-import { html } from 'lit';
+import { html, nothing } from 'lit';
 import { WebComponentBase } from '../_web-component/WebComponentBase.js';
 import jsonFormatterStyles from './json-formatter.css.js';
 import { customElement, property } from 'lit/decorators.js';
@@ -72,6 +72,7 @@ export class JsonFormatter extends WebComponentBase {
     // TODO: Refactor render method to be under 50 lines by extracting sub-components
     // eslint-disable-next-line max-lines-per-function
     override render() {
+        const isValid = this.output === '✓ Valid JSON';
         return html`
             <label class="block py-1">
                 <span class="inline-block py-1 font-bold">Input JSON:</span>
@@ -80,6 +81,8 @@ export class JsonFormatter extends WebComponentBase {
                     placeholder="Paste JSON here..."
                     rows="10"
                     autofocus
+                    aria-invalid=${this.error ? 'true' : nothing}
+                    aria-describedby=${this.error ? 'json-error' : nothing}
                     .value=${this.input}
                     @input=${this.handleInputChange}
                 ></textarea>
@@ -107,13 +110,13 @@ export class JsonFormatter extends WebComponentBase {
                 </div>
             </div>
 
-            ${this.error ? html`
+            <div id="json-error" role="alert">${this.error ? html`
                 <div class="py-2">
-                    <div class="px-3 py-2 bg-red-100 text-red-800 rounded">
+                    <div class="px-3 py-2 rounded bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200">
                         ${this.error}
                     </div>
                 </div>
-            ` : ''}
+            ` : nothing}</div>
 
             ${this.output ? html`
                 <label class="block py-1">
@@ -124,19 +127,20 @@ export class JsonFormatter extends WebComponentBase {
                         readonly
                         .value=${this.output}
                     ></textarea>
-                    ${this.output !== '✓ Valid JSON' ? html`
+                    ${!isValid ? html`
                         <div class="py-2 text-right">
                             <t-copy-button .isIcon=${false} .text=${this.output}></t-copy-button>
                         </div>
-                    ` : html`
-                        <div class="py-2">
-                            <div class="px-3 py-2 bg-green-100 text-green-800 rounded">
-                                ${this.output}
-                            </div>
-                        </div>
-                    `}
+                    ` : nothing}
                 </label>
             ` : ''}
+            <div role="status">${isValid ? html`
+                <div class="py-2">
+                    <div class="px-3 py-2 rounded bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200">
+                        ${this.output}
+                    </div>
+                </div>
+            ` : nothing}</div>
         `;
     }
 }
