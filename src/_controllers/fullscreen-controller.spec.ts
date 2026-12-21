@@ -89,6 +89,18 @@ describe('FullscreenController', () => {
             expect(panel.style.position).toBe('');
             expect(document.documentElement.style.overflow).toBe('');
         });
+
+        it('does nothing when the host is not connected', async () => {
+            const detached = document.createElement('fs-host') as FsHost;
+            await detached.fullscreen.enter();
+            expect(detached.fullscreen.active).toBe(false);
+
+            const { host } = await mount();
+            host.remove();
+            await host.fullscreen.enter();
+            expect(host.fullscreen.active).toBe(false);
+            expect(document.documentElement.style.overflow).toBe('');
+        });
     });
 
     describe('native Fullscreen API', () => {
@@ -243,6 +255,27 @@ describe('FullscreenController', () => {
                 expect(host.fullscreen.mode).toBe('overlay');
                 await host.fullscreen.exit();
                 expect(document.documentElement.style.overflow).toBe('');
+            });
+
+            it("ignores another element's fullscreen error", async () => {
+                const api = mockNativeApi(true);
+                const settleA = deferRequest(api);
+                api.request.mockImplementationOnce(function (this: Element) {
+                    this.dispatchEvent(new Event('fullscreenerror', { bubbles: true, composed: true }));
+                    return new Promise<void>(() => undefined);
+                });
+                const a = await mount();
+                const b = await mount();
+                const enteringA = a.host.fullscreen.enter();
+                const enteringB = b.host.fullscreen.enter();
+                await enteringB;
+                expect(b.host.fullscreen.mode).toBe('overlay');
+                expect(a.host.fullscreen.active).toBe(false);
+
+                settleA().resolve();
+                await enteringA;
+                expect(a.host.fullscreen.mode).toBe('native');
+                expect(a.panel.style.position).toBe('');
             });
         });
     });

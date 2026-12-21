@@ -43,7 +43,14 @@ export function requestNativeFullscreen(target: HTMLElement, isGranted: () => bo
     const done = new Promise<void>((resolve, reject) => {
         let settled = false;
         const onChange = () => isGranted() && settle();
-        const onError = () => settle(new Error('Fullscreen request denied.'));
+        // Errors bubble (composed) from the element that was denied; ignore other elements' denials. Some legacy
+        // WebKit builds fire at the document with no element, so those are treated as ours.
+        const onError = (event: Event) => {
+            if (event.target === document || event.target === target || event.composedPath().includes(target)) {
+                settle(new Error('Fullscreen request denied.'));
+            }
+        };
+
         settle = (error?: unknown) => {
             if (settled) {
                 return;
