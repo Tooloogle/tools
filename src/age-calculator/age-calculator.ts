@@ -97,6 +97,9 @@ export class AgeCalculator extends WebComponentBase {
 
   private clearResult() {
     this.result = {};
+    const target = this.renderRoot.querySelector<HTMLButtonElement>('#calculate:not(:disabled)')
+      ?? this.renderRoot.querySelector<HTMLInputElement>('input[name="birthday"]');
+    target?.focus();
   }
   // eslint-disable-next-line max-lines-per-function
   override render() {
@@ -109,9 +112,14 @@ export class AgeCalculator extends WebComponentBase {
             <div class="result mb-5">
               <div class="p-3 rounded-md shadow-md">
                 <div class="text-end">
-                  <span class="btn-close" @click=${this.clearResult}>
+                  <button
+                    type="button"
+                    class="btn btn-blue btn-sm btn-close"
+                    aria-label="Close result"
+                    @click=${this.clearResult}
+                  >
                     &times;
-                  </span>
+                  </button>
                 </div>
                 <h3 class="m-0">Result</h3>
                 <p class="text-center">
@@ -180,6 +188,7 @@ export class AgeCalculator extends WebComponentBase {
       </div>
       <div class="text-end">
         <button
+          id="calculate"
           ?disabled=${!this.dob || !this.today}
           class="btn btn-blue"
           @click=${this.calculate}

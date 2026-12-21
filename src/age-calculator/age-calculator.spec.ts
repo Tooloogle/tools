@@ -80,6 +80,60 @@ describe('age-calculator web component test', () => {
         expect(component.result.days).toBe(0);
     });
 
+    it.each([
+        ['2020-01-01', '#calculate'],
+        ['', 'input[name="birthday"]'],
+    ])('dismisses the result and moves focus to an enabled control (date: "%s")', async (date, target) => {
+        const component = document.createElement(componentTag);
+        component.dob = '2000-01-01';
+        component.today = '2020-01-01';
+        document.body.appendChild(component);
+        component.calculate();
+        component.today = date;
+        await component.updateComplete;
+
+        const close = component.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Close result"]')!;
+        expect(close).toBeInstanceOf(HTMLButtonElement);
+        expect(close.getAttribute('type')).toBe('button');
+        close.focus();
+        expect(component.shadowRoot!.activeElement).toBe(close);
+        close.click();
+        await component.updateComplete;
+
+        expect(close.isConnected).toBe(false);
+        expect(component.shadowRoot!.activeElement).toBe(component.renderRoot.querySelector(target));
+    });
+
+    it.each([
+        ['Enter', 'Enter'],
+        [' ', 'Space'],
+    ])('dismisses the result with the %s key', async (key, code) => {
+        const component = document.createElement(componentTag);
+        component.dob = '2000-01-01';
+        component.today = '2020-01-01';
+        document.body.appendChild(component);
+        component.calculate();
+        await component.updateComplete;
+
+        const close = component.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Close result"]')!;
+        expect(close.disabled).toBe(false);
+        expect(close.tabIndex).toBe(0);
+        close.focus();
+
+        // jsdom has no native button activation, so mirror the browser: the
+        // key events must not be cancelled, then the button dispatches click.
+        const down = new KeyboardEvent('keydown', { key, code, bubbles: true, composed: true, cancelable: true });
+        const up = new KeyboardEvent('keyup', { key, code, bubbles: true, composed: true, cancelable: true });
+        expect(close.dispatchEvent(down)).toBe(true);
+        expect(close.dispatchEvent(up)).toBe(true);
+        close.click();
+        await component.updateComplete;
+
+        expect(component.result.years).toBeUndefined();
+        expect(component.shadowRoot!.querySelector('button[aria-label="Close result"]')).toBeNull();
+        expect(component.shadowRoot!.activeElement).toBe(component.renderRoot.querySelector('#calculate'));
+    });
+
     afterEach(() => {
         document.body.innerHTML = '';
     });
