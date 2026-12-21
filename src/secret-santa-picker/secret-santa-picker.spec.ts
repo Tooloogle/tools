@@ -301,6 +301,29 @@ describe('secret-santa-picker web component test', () => {
             delete (navigator as { clipboard?: unknown }).clipboard;
         });
 
+        it.each([
+            ['succeeds', (resolve: () => void) => resolve()],
+            ['fails', (_resolve: () => void, reject: () => void) => reject()],
+        ])('ignores a copy that %s after a new draw has started', async (_label, finish) => {
+            let settle: { resolve: () => void; reject: () => void } = { resolve: () => undefined, reject: () => undefined };
+            const writeText = () => new Promise<void>((resolve, reject) => { settle = { resolve, reject: () => reject(new Error('denied')) }; });
+            Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+            const el = await mount();
+            await createDraw(el);
+            const copying = el.onCopyClick({ currentTarget: buttonIn($$(el, '[data-invite-row]')[0], 'Copy') } as unknown as Event);
+            await click(el, $(el, '[data-start-over]'));
+            await click(el, $(el, '[data-continue]'));
+            await click(el, $(el, '[data-continue]'));
+            await click(el, $(el, '[data-create]'));
+            finish(settle.resolve, settle.reject);
+            await copying;
+            await el.updateComplete;
+            expect(text($(el, '[data-sent-count]'))).toBe('Invited 0 of 4');
+            expect($(el, '[data-preview]')).toBeNull();
+            expect(text($$(el, '[data-invite-row]')[0])).not.toContain('Copied');
+            delete (navigator as { clipboard?: unknown }).clipboard;
+        });
+
         it('warns that shared links keep the old assignments after a new draw', async () => {
             const el = await mount();
             await createDraw(el);

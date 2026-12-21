@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
-import { isBrowser } from '../_utils/DomUtils.js';
+import { hasClipboard, isBrowser } from '../_utils/DomUtils.js';
 import { buildWhatsAppUrl } from '../_utils/messaging-links.js';
 import { SantaLinkPayload } from '../_utils/secret-santa-link.js';
 import { buildEmailUrl, buildSmsUrl, formatExchangeDate } from '../_utils/secret-santa-invite.js';
@@ -14,6 +14,20 @@ export function pageUrl(): string {
 
 export function dataIndex(e: Event): number {
     return Number((e.currentTarget as HTMLElement).dataset.index);
+}
+
+/** Resolves false when the Clipboard API is missing or the write is refused. */
+export async function copyText(text: string): Promise<boolean> {
+    if (!hasClipboard()) {
+        return false;
+    }
+
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 function renderInviteRow(host: SecretSantaPicker, giver: string, index: number): TemplateResult {

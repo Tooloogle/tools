@@ -5,14 +5,14 @@ import secretSantaPickerStyles from './secret-santa-picker.css.js';
 import { drawSecretSanta, SantaPair } from '../_utils/secret-santa.js';
 import { buildSantaLinkUrl, readSantaLinkFromLocation, SantaLinkPayload, SANTA_LINK_MAX_FIELD_LENGTH } from '../_utils/secret-santa-link.js';
 import { PersistedChoice } from '../_utils/persisted-choice.js';
-import { hasClipboard, isBrowser } from '../_utils/DomUtils.js';
+import { isBrowser } from '../_utils/DomUtils.js';
 import {
     addParticipants, buildInviteMessage, Currency, CURRENCIES, defaultCurrency, describeAddResult, formatBudget, InviteDetails, isNameList,
 } from '../_utils/secret-santa-invite.js';
 import {
     ChoiceField, OTHER_BUDGET, plural, renderDetails, renderFinal, renderParticipants, Step, STEP_TITLES, STEPS,
 } from './secret-santa-picker-steps.js';
-import { InviteMode, dataIndex, pageUrl, renderInvite, renderRecipient } from './secret-santa-picker-share.js';
+import { copyText, dataIndex, InviteMode, pageUrl, renderInvite, renderRecipient } from './secret-santa-picker-share.js';
 
 const STEP_RENDERERS = { participants: renderParticipants, details: renderDetails, final: renderFinal, invite: renderInvite };
 
@@ -222,16 +222,17 @@ export class SecretSantaPicker extends WebComponentBase {
 
     onCopyClick = async (e: Event) => {
         const giver = this.names[dataIndex(e)];
-        try {
-            if (!hasClipboard()) {
-                throw new Error('Clipboard unavailable');
-            }
+        const draw = this.links;
+        const copied = await copyText(this.message(giver));
+        if (draw !== this.links) {
+            return; // A new draw started while copying; that message belonged to the old one.
+        }
 
-            await navigator.clipboard.writeText(this.message(giver));
+        if (copied) {
             this.markSent(giver);
             this.copiedFor = giver;
             this.announcement = `Message for ${giver} copied.`;
-        } catch {
+        } else {
             this.copiedFor = null;
             this.previewFor = giver;
             this.announcement = `Couldn't copy automatically. The message for ${giver} is shown so you can copy it.`;
