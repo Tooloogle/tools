@@ -102,6 +102,33 @@ describe('new-year-countdown web component test', () => {
         }
     });
 
+    it('keeps keyboard focus inside the display while fullscreen and restores it on exit', async () => {
+        const component = await mount();
+        const button = root(component).querySelector<HTMLButtonElement>('.ca-fs-button')!;
+        const switcher = root(component).querySelector('.ca-switcher')!;
+        const tab = (shiftKey: boolean) => {
+            const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, composed: true, cancelable: true });
+            button.dispatchEvent(event);
+            return event;
+        };
+        const toggle = async () => {
+            button.click();
+            await Promise.resolve();
+            await component.updateComplete;
+        };
+
+        await toggle();
+        button.focus();
+        expect(switcher.hasAttribute('inert')).toBe(true);
+        expect(tab(false).defaultPrevented).toBe(true);
+        expect(tab(true).defaultPrevented).toBe(true);
+        expect(root(component).activeElement).toBe(button);
+
+        await toggle();
+        expect(switcher.hasAttribute('inert')).toBe(false);
+        expect(tab(false).defaultPrevented).toBe(false);
+    });
+
     it('celebrates on 1-2 January, then counts down to the following year', async () => {
         jest.setSystemTime(new Date(2027, 0, 2, 22, 0, 0));
         let component = await mount();

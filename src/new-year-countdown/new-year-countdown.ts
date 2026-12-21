@@ -4,7 +4,7 @@ import { WebComponentBase } from '../_web-component/WebComponentBase.js';
 import newYearCountdownStyles from './new-year-countdown.css.js';
 import countdownArtStyles from '../_countdown-art/countdown-art.css.js';
 import countdownControlsStyles from '../_countdown-art/countdown-controls.css.js';
-import { fullscreenButton, variantSwitcher } from '../_countdown-art/countdown-controls.js';
+import { containFocus, fullscreenButton, variantSwitcher } from '../_countdown-art/countdown-controls.js';
 import { formatTargetDate, getCountdownParts, getCountdownTotals, getNewYearOccasion } from '../_utils/countdown.js';
 import { PersistedChoice } from '../_utils/persisted-choice.js';
 import { TickController } from '../_controllers/tick-controller.js';
@@ -55,6 +55,12 @@ export class NewYearCountdown extends WebComponentBase {
         this.fullscreen.toggle().catch(() => undefined);
     };
 
+    private readonly onDisplayKeydown = (e: KeyboardEvent) => {
+        if (this.fullscreen.active) {
+            containFocus(e, e.currentTarget as Element);
+        }
+    };
+
     private formattedTarget(target: Date) {
         // Intl formatters are comparatively costly and the target changes once a year.
         if (this.targetCache?.time !== target.getTime()) {
@@ -87,8 +93,10 @@ export class NewYearCountdown extends WebComponentBase {
                 labels: NEW_YEAR_VARIANT_LABELS,
                 current: this.variant,
                 onChange: this.onVariantChange,
+                inert: this.fullscreen.active,
             })}
-            <section class="ca-display" aria-label="New Year countdown" data-variant=${this.variant}>
+            <section class="ca-display" aria-label="New Year countdown" data-variant=${this.variant}
+                @keydown=${this.onDisplayKeydown}>
                 ${fullscreenButton(this.fullscreen.active, this.toggleFullscreen)}
                 ${NEW_YEAR_VARIANT_RENDERERS[this.variant](this.frame())}
             </section>`;
