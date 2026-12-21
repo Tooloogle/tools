@@ -1,11 +1,20 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { isBrowser } from '../_utils/DomUtils.js';
 import { buildWhatsAppUrl } from '../_utils/messaging-links.js';
 import { SantaLinkPayload } from '../_utils/secret-santa-link.js';
 import { buildEmailUrl, buildSmsUrl, formatExchangeDate } from '../_utils/secret-santa-invite.js';
-import { PRIVACY_NOTE, renderAvatar, renderDetailLines, STEP_TITLES } from './secret-santa-picker-steps.js';
+import { DRAW_NOTE, renderAvatar, renderDetailLines, SHARING_NOTE, STEP_TITLES } from './secret-santa-picker-steps.js';
 import type { SecretSantaPicker } from './secret-santa-picker.js';
 
 export type InviteMode = 'links' | 'phone';
+
+export function pageUrl(): string {
+    return isBrowser() ? window.location.href.split('#')[0] : '';
+}
+
+export function dataIndex(e: Event): number {
+    return Number((e.currentTarget as HTMLElement).dataset.index);
+}
 
 function renderInviteRow(host: SecretSantaPicker, giver: string, index: number): TemplateResult {
     const message = host.message(giver);
@@ -36,7 +45,7 @@ function renderInviteRow(host: SecretSantaPicker, giver: string, index: number):
 function renderLinks(host: SecretSantaPicker): TemplateResult {
     const rows = host.names.map((giver, index) => renderInviteRow(host, giver, index));
     return html`
-        <p class="muted m-0">Send each person their own link. It opens their result on this page; the result lives in the link itself, after the <code>#</code>, which browsers don't send to any server.</p>
+        <p class="muted m-0" data-sharing-note>Send each person their own link. Their result is stored in the link after the <code>#</code>, and opening the link doesn't send that part to any server. ${SHARING_NOTE}</p>
         <p class="m-0 font-medium" data-sent-count>Invited ${host.sent.size} of ${host.names.length}</p>
         <ul class="m-0 grid grid-cols-1 list-none gap-3 p-0" aria-label="Personal links" data-invite-list>${rows}</ul>`;
 }
@@ -91,7 +100,7 @@ export function renderInvite(host: SecretSantaPicker): TemplateResult {
             <button type="button" class="choice" aria-pressed=${host.mode === 'phone' ? 'true' : 'false'} data-mode="phone" @click=${host.onModeClick}>Pass the phone</button>
         </div>
         ${host.mode === 'links' ? renderLinks(host) : renderPhone(host)}
-        <p class="muted m-0 text-center">${PRIVACY_NOTE}</p>
+        <p class="muted m-0 text-center">${DRAW_NOTE}</p>
         <button type="button" class="btn-outline w-full" data-start-over @click=${host.startOver}>Start a new draw</button>
         <p class="muted m-0 text-center" data-start-over-note>Links you've already shared keep working and keep showing this draw's assignments. If you start a new draw, send everyone their new link.</p>`;
 }

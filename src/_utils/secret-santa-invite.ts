@@ -18,7 +18,8 @@ export interface AddParticipantsResult {
  * Duplicates are matched case-insensitively against the list and each other.
  */
 export function addParticipants(existing: readonly string[], input: string, split: boolean): AddParticipantsResult {
-    const candidates = split ? parseNames(input) : [input.trim()].filter(Boolean);
+    // parseNames splits on LF and commas only; old Mac and Windows clipboards use CR / CRLF.
+    const candidates = split ? parseNames(input.replace(/\r\n?/g, '\n')) : [input.trim()].filter(Boolean);
     const seen = new Set(existing.map(name => name.toLowerCase()));
     const result: AddParticipantsResult = { names: [...existing], added: [], duplicates: [], rejected: [] };
 

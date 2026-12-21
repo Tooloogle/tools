@@ -121,6 +121,13 @@ describe('secret-santa-picker web component test', () => {
             expect($$(el, '[data-chips] li > .break-all').map(text)).toEqual(['Ana']);
         });
 
+        it('splits a CR-separated paste into chips', async () => {
+            const el = await mount();
+            await paste(el, 'Ana\rBen\rChloé');
+            expect($$(el, '[data-chips] li > .break-all').map(text)).toEqual(['Ana', 'Ben', 'Chloé']);
+            expect($<HTMLButtonElement>(el, '[data-continue]').disabled).toBe(false);
+        });
+
         it('caps the list at 100 names', async () => {
             const el = await mount();
             await paste(el, Array.from({ length: 105 }, (_, i) => `Person ${i}`).join('\n'));
@@ -195,6 +202,19 @@ describe('secret-santa-picker web component test', () => {
             expect(text($(el, '[data-participant-count]'))).toBe('4 participants');
             expect($$(el, '[data-detail-lines] li').map(text)).toEqual(['Group: Office Secret Santa', 'Budget: £20']);
             expect(text($(el, '[data-create]'))).toBe('Create my Secret Santa');
+        });
+
+        it('limits the privacy claim to the draw and discloses what sharing apps receive', async () => {
+            const disclosure = 'hands that person\'s whole link, result included, to WhatsApp, your email app or your messaging app as soon as it opens, before you press send';
+            const el = await mount();
+            const firstStep = text($(el, '[data-step]'));
+            expect(firstStep).toContain('The draw runs in your browser and no server receives it.');
+            expect(firstStep).toContain(disclosure);
+            expect(firstStep).not.toContain('nothing is sent to a server');
+
+            await createDraw(el);
+            expect(text($(el, '[data-sharing-note]'))).toContain(disclosure);
+            expect(text($(el, '[data-step]'))).not.toMatch(/which browsers don't send to any server|nothing is sent to a server/);
         });
     });
 
@@ -392,6 +412,18 @@ describe('secret-santa-picker web component test', () => {
             window.dispatchEvent(new HashChangeEvent('hashchange'));
             await el.updateComplete;
             expect(text($(el, '[data-receiver]'))).toBe('Bruno');
+        });
+
+        it('focuses and announces the current step when leaving the recipient view', async () => {
+            const url = buildSantaLinkUrl('http://localhost/tools/secret-santa', { giver: 'Alice', receiver: 'Bruno' });
+            const el = await mount(url.slice(url.indexOf('#')));
+            $(el, '[data-make-own]').focus();
+            window.history.replaceState(null, '', '/tools/secret-santa');
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+            await el.updateComplete;
+            expect($(el, '[data-step]').dataset.step).toBe('participants');
+            expect(el.shadowRoot!.activeElement).toBe($(el, '[data-step-heading]'));
+            expect(text($(el, '[data-live]'))).toBe("Step 1 of 3: Who's taking part?");
         });
     });
 });

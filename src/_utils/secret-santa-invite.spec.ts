@@ -26,6 +26,10 @@ describe('addParticipants', () => {
     it('ignores blank input', () => {
         expect(addParticipants(['Ana'], '   ', false).names).toEqual(['Ana']);
     });
+
+    it('splits CR and CRLF line endings', () => {
+        expect(addParticipants([], 'Ana\rBen\r\nChloé\r', true).names).toEqual(['Ana', 'Ben', 'Chloé']);
+    });
 });
 
 describe('describeAddResult', () => {

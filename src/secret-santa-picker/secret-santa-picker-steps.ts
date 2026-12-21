@@ -18,7 +18,10 @@ export const STEP_TITLES: Record<Step, string> = {
 };
 export const OTHER_BUDGET = 'other';
 export const TRUST_LINE = 'Free · No sign-up · No email';
-export const PRIVACY_NOTE = "Pairings aren't shown to the organiser and nothing is sent to a server. Everything happens in your browser.";
+export const DRAW_NOTE = "The draw runs in your browser and no server receives it. Pairings aren't shown to the organiser.";
+export const SHARING_NOTE = "Sharing is different: pressing Send on WhatsApp, Email or Text hands that person's whole link, result included, "
+    + 'to WhatsApp, your email app or your messaging app as soon as it opens, before you press send.';
+export const PRIVACY_NOTE = `${DRAW_NOTE} ${SHARING_NOTE}`;
 const GROUP_PRESETS = ['Family Christmas', 'Office Secret Santa', 'Friendsmas', 'The cousins'];
 const BUDGET_PRESETS = ['10', '15', '20', '30', '50'];
 

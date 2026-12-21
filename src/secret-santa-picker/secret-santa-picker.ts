@@ -12,17 +12,9 @@ import {
 import {
     ChoiceField, OTHER_BUDGET, plural, renderDetails, renderFinal, renderParticipants, Step, STEP_TITLES, STEPS,
 } from './secret-santa-picker-steps.js';
-import { InviteMode, renderInvite, renderRecipient } from './secret-santa-picker-share.js';
+import { InviteMode, dataIndex, pageUrl, renderInvite, renderRecipient } from './secret-santa-picker-share.js';
 
 const STEP_RENDERERS = { participants: renderParticipants, details: renderDetails, final: renderFinal, invite: renderInvite };
-
-function pageUrl(): string {
-    return isBrowser() ? window.location.href.split('#')[0] : '';
-}
-
-function dataIndex(e: Event): number {
-    return Number((e.currentTarget as HTMLElement).dataset.index);
-}
 
 /**
  * Secret Santa organiser. The draw runs in the browser; each result travels only in that person's
@@ -109,7 +101,11 @@ export class SecretSantaPicker extends WebComponentBase {
     }
 
     private onHashChange = () => {
+        const leaving = this.recipient !== null;
         this.recipient = readSantaLinkFromLocation();
+        if (leaving && !this.recipient) {
+            this.goTo(this.step);
+        }
     };
 
     private goTo(step: Step) {
