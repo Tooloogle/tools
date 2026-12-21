@@ -58,11 +58,6 @@
     .ca-label {
         letter-spacing: 0.06em;
     }
-
-    .ca-led-unit {
-        font-size: 1.1em;
-        letter-spacing: 0.04em;
-    }
 }
 
 .ca-digit-font,
@@ -201,6 +196,14 @@
     padding-bottom: 0.1em;
     font: 700 0.9em/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
     letter-spacing: 0.16em;
+}
+
+/* Must follow the base rule: its `font` shorthand would otherwise reset font-size. */
+@container (max-width: 15rem) {
+    .ca-led-unit {
+        font-size: 1.1em;
+        letter-spacing: 0.04em;
+    }
 }
 
 /* ---------- Particles ---------- */
