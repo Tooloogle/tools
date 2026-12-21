@@ -135,6 +135,101 @@ describe('FullscreenController', () => {
             expect(api.request).not.toHaveBeenCalled();
             expect(host.fullscreen.mode).toBe('overlay');
         });
+
+        describe('a request still in flight', () => {
+            function deferRequest(api: ReturnType<typeof mockNativeApi>) {
+                let settle: { resolve: () => void; reject: () => void } = { resolve: () => undefined, reject: () => undefined };
+                api.request.mockImplementationOnce(function (this: Element) {
+                    const el = this;
+                    return new Promise<void>((resolve, reject) => {
+                        settle = {
+                            resolve: () => {
+                                // Grant fullscreen the way the browser would, then resolve.
+                                (api.request.getMockImplementation() as (this: Element) => Promise<void>).call(el);
+                                resolve();
+                            },
+                            reject: () => reject(new TypeError('not allowed')),
+                        };
+                    });
+                });
+                return () => settle;
+            }
+
+            it('does not fall back to the overlay after exit()', async () => {
+                const api = mockNativeApi(true);
+                const settle = deferRequest(api);
+                const { host, panel } = await mount();
+                const entering = host.fullscreen.enter();
+                await host.fullscreen.exit();
+                settle().reject();
+                await entering;
+                expect(host.fullscreen.active).toBe(false);
+                expect(panel.style.position).toBe('');
+                expect(document.documentElement.style.overflow).toBe('');
+            });
+
+            it('does not fall back to the overlay on a disconnected host', async () => {
+                const api = mockNativeApi(true);
+                const settle = deferRequest(api);
+                const { host, panel } = await mount();
+                const entering = host.fullscreen.enter();
+                host.remove();
+                settle().reject();
+                await entering;
+                expect(host.fullscreen.active).toBe(false);
+                expect(host.hasAttribute(FULLSCREEN_ATTRIBUTE)).toBe(false);
+                expect(panel.style.position).toBe('');
+                expect(document.documentElement.style.overflow).toBe('');
+            });
+
+            it('leaves native fullscreen granted after exit()', async () => {
+                const api = mockNativeApi(true);
+                const settle = deferRequest(api);
+                const { host } = await mount();
+                const entering = host.fullscreen.enter();
+                await host.fullscreen.exit();
+                settle().resolve();
+                await entering;
+                expect(api.exit).toHaveBeenCalledTimes(1);
+                expect(document.fullscreenElement).toBeNull();
+                expect(host.fullscreen.active).toBe(false);
+                expect(host.changes).toEqual([]);
+            });
+
+            it('allows a new entry after the cancelled one', async () => {
+                const api = mockNativeApi(true);
+                const settle = deferRequest(api);
+                const { host } = await mount();
+                const entering = host.fullscreen.enter();
+                await host.fullscreen.exit();
+                await host.fullscreen.enter();
+                expect(host.fullscreen.mode).toBe('native');
+                settle().reject();
+                await entering;
+                expect(host.fullscreen.mode).toBe('native');
+            });
+        });
+    });
+
+    describe('shared scroll lock', () => {
+        it('keeps the page locked until the last overlay closes, in either order', async () => {
+            document.documentElement.style.overflow = 'scroll';
+            const a = await mount();
+            const b = await mount();
+            await a.host.fullscreen.enter();
+            await b.host.fullscreen.enter();
+            await a.host.fullscreen.exit();
+            expect(document.documentElement.style.overflow).toBe('hidden');
+            await b.host.fullscreen.exit();
+            expect(document.documentElement.style.overflow).toBe('scroll');
+
+            await a.host.fullscreen.enter();
+            await b.host.fullscreen.enter();
+            b.host.remove();
+            expect(document.documentElement.style.overflow).toBe('hidden');
+            a.host.remove();
+            expect(document.documentElement.style.overflow).toBe('scroll');
+        });
     });
 
     describe('wake lock', () => {
@@ -155,6 +250,32 @@ describe('FullscreenController', () => {
             expect(request).toHaveBeenCalledWith('screen');
             await host.fullscreen.exit();
             expect(release).toHaveBeenCalled();
+        });
+
+        it('keeps a single lock when a fast exit and re-enter race two requests', async () => {
+            const sentinels: { release: jest.Mock<() => Promise<void>> }[] = [];
+            const resolvers: (() => void)[] = [];
+            const request = jest.fn(() => new Promise(resolve => {
+                const sentinel = { release: jest.fn(() => Promise.resolve()) };
+                sentinels.push(sentinel);
+                resolvers.push(() => resolve(sentinel));
+            }));
+            Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+            const host = document.createElement('fs-host') as FsHost;
+            host.fullscreen = new FullscreenController(host, { wakeLock: true });
+            document.body.appendChild(host);
+
+            await host.fullscreen.enter();
+            await host.fullscreen.exit();
+            await host.fullscreen.enter();
+            resolvers.forEach(resolve => resolve());
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(request).toHaveBeenCalledTimes(2);
+            expect(sentinels[0].release).not.toHaveBeenCalled();
+            expect(sentinels[1].release).toHaveBeenCalledTimes(1);
+
+            await host.fullscreen.exit();
+            expect(sentinels[0].release).toHaveBeenCalledTimes(1);
         });
     });
 });

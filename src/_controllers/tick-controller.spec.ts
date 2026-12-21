@@ -57,6 +57,18 @@ describe('TickController', () => {
         expect(host.ticks).toHaveLength(1);
     });
 
+    it('stops when onTick synchronously disconnects the host', () => {
+        const host = document.createElement('tick-host') as TickHost;
+        let calls = 0;
+        host.clock = new TickController(host, { onTick: () => { calls++; host.remove(); } });
+        document.body.appendChild(host);
+        expect(calls).toBe(1);
+        expect(host.clock.running).toBe(false);
+        expect(jest.getTimerCount()).toBe(0);
+        jest.advanceTimersByTime(5000);
+        expect(calls).toBe(1);
+    });
+
     it('pauses while hidden and catches up when visible', () => {
         const host = document.createElement('tick-host') as TickHost;
         document.body.appendChild(host);

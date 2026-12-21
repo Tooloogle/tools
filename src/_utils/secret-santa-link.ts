@@ -56,7 +56,13 @@ export function encodeSantaLink(payload: SantaLinkPayload): string {
         values.pop();
     }
 
-    return PREFIX + toBase64Url(JSON.stringify(values));
+    const fragment = PREFIX + toBase64Url(JSON.stringify(values));
+    // Escaped characters (e.g. control characters become \u0000) can expand past what the decoder accepts.
+    if (fragment.length > MAX_FRAGMENT_LENGTH) {
+        throw new RangeError(`The link would exceed ${MAX_FRAGMENT_LENGTH} characters.`);
+    }
+
+    return fragment;
 }
 
 function toPayload(values: unknown): SantaLinkPayload | null {
