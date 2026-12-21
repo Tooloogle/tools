@@ -274,7 +274,7 @@ describe('secret-santa-picker web component test', () => {
             expect(preview.getAttribute('aria-expanded')).toBe('false');
             await click(el, preview);
             expect(preview.getAttribute('aria-expanded')).toBe('true');
-            expect(text($(el, '[data-preview]'))).toContain('Hi Alice!');
+            expect($<HTMLTextAreaElement>(el, '[data-preview]').value).toContain('Hi Alice!');
 
             await click(el, buttonIn(row, 'Copy'));
             await Promise.resolve();
@@ -297,7 +297,12 @@ describe('secret-santa-picker web component test', () => {
             await new Promise(resolve => setTimeout(resolve, 0));
             await el.updateComplete;
             expect(text($(el, '[data-sent-count]'))).toBe('Invited 0 of 4');
-            expect(text($(el, '[data-preview]'))).toContain('Hi Alice!');
+            const box = $<HTMLTextAreaElement>(el, '[data-preview]');
+            expect(box.value).toContain('Hi Alice!');
+            expect(box.readOnly).toBe(true);
+            expect(text($(el, `label[for="${box.id}"]`))).toBe('Message for Alice');
+            expect(el.shadowRoot!.activeElement).toBe(box);
+            expect([box.selectionStart, box.selectionEnd]).toEqual([0, box.value.length]);
             delete (navigator as { clipboard?: unknown }).clipboard;
         });
 
@@ -435,6 +440,8 @@ describe('secret-santa-picker web component test', () => {
             window.dispatchEvent(new HashChangeEvent('hashchange'));
             await el.updateComplete;
             expect(text($(el, '[data-receiver]'))).toBe('Bruno');
+            expect(el.shadowRoot!.activeElement).toBe($(el, '[data-recipient-heading]'));
+            expect(text($(el, '[data-live]'))).toBe('Secret Santa result for Alice');
         });
 
         it('focuses and announces the current step when leaving the recipient view', async () => {

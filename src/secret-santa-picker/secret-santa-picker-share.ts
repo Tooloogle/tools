@@ -16,6 +16,11 @@ export function dataIndex(e: Event): number {
     return Number((e.currentTarget as HTMLElement).dataset.index);
 }
 
+// Keyboard users can't drag-select text, so focusing the manual-copy box selects it all.
+function selectAll(e: FocusEvent) {
+    (e.target as HTMLTextAreaElement).select();
+}
+
 /** Resolves false when the Clipboard API is missing or the write is refused. */
 export async function copyText(text: string): Promise<boolean> {
     if (!hasClipboard()) {
@@ -52,7 +57,9 @@ function renderInviteRow(host: SecretSantaPicker, giver: string, index: number):
             </div>
             <button type="button" class="btn-outline justify-self-start" aria-expanded=${open ? 'true' : 'false'} aria-controls=${previewId}
                 data-index=${index} @click=${host.onPreviewClick}>See the message<span class="sr-only"> for ${giver}</span></button>
-            ${open ? html`<pre class="message-preview" id=${previewId} data-preview>${message}</pre>` : nothing}
+            ${open ? html`
+                <label class="sr-only" for=${previewId}>Message for ${giver}</label>
+                <textarea class="message-preview" id=${previewId} rows="8" readonly data-preview .value=${message} @focus=${selectAll}></textarea>` : nothing}
         </li>`;
 }
 
@@ -123,7 +130,7 @@ export function renderRecipient(payload: SantaLinkPayload, makeOwnUrl: string): 
     return html`
         <div class="card grid grid-cols-1 gap-3 text-center" data-recipient>
             ${payload.groupName ? html`<span class="badge justify-self-center">${payload.groupName}</span>` : nothing}
-            <h2 class="m-0 text-lg font-semibold">Hi ${payload.giver}! You're buying a gift for</h2>
+            <h2 class="m-0 text-lg font-semibold focus:outline-none" tabindex="-1" data-recipient-heading>Hi ${payload.giver}! You're buying a gift for</h2>
             <p class="result-name" data-receiver>${payload.receiver}</p>
             ${payload.budget ? html`<p class="m-0">Budget: <strong>${payload.budget}</strong></p>` : nothing}
             ${payload.date ? html`<p class="m-0">Gift exchange: <strong>${formatExchangeDate(payload.date)}</strong></p>` : nothing}

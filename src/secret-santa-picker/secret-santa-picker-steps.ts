@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { SANTA_LINK_MAX_FIELD_LENGTH } from '../_utils/secret-santa-link.js';
 import {
-    avatarHue, CURRENCIES, describeDetails, initials, InviteDetails, MIN_PARTICIPANTS, nextIsoDate,
+    avatarHue, CURRENCIES, describeDetails, formatBudget, initials, InviteDetails, MIN_PARTICIPANTS, nextIsoDate,
 } from '../_utils/secret-santa-invite.js';
 import type { SecretSantaPicker } from './secret-santa-picker.js';
 
@@ -32,6 +32,16 @@ interface Choice {
 
 export function plural(count: number, word: string) {
     return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+/** The optional details as they appear in the result, the share message and the links. */
+export function inviteDetails(host: SecretSantaPicker): InviteDetails {
+    const budget = host.budgetChoice === OTHER_BUDGET ? host.customBudget : host.budgetChoice;
+    return {
+        groupName: host.groupName.trim().slice(0, SANTA_LINK_MAX_FIELD_LENGTH) || undefined,
+        budget: formatBudget(budget, host.currency) || undefined,
+        date: host.date || undefined,
+    };
 }
 
 export function renderAvatar(name: string): TemplateResult {

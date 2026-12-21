@@ -3,14 +3,14 @@ import { customElement, state } from 'lit/decorators.js';
 import { WebComponentBase } from '../_web-component/WebComponentBase.js';
 import secretSantaPickerStyles from './secret-santa-picker.css.js';
 import { drawSecretSanta, SantaPair } from '../_utils/secret-santa.js';
-import { buildSantaLinkUrl, readSantaLinkFromLocation, SantaLinkPayload, SANTA_LINK_MAX_FIELD_LENGTH } from '../_utils/secret-santa-link.js';
+import { buildSantaLinkUrl, readSantaLinkFromLocation, SantaLinkPayload } from '../_utils/secret-santa-link.js';
 import { PersistedChoice } from '../_utils/persisted-choice.js';
 import { isBrowser } from '../_utils/DomUtils.js';
 import {
-    addParticipants, buildInviteMessage, Currency, CURRENCIES, defaultCurrency, describeAddResult, formatBudget, InviteDetails, isNameList,
+    addParticipants, buildInviteMessage, Currency, CURRENCIES, defaultCurrency, describeAddResult, InviteDetails, isNameList,
 } from '../_utils/secret-santa-invite.js';
 import {
-    ChoiceField, OTHER_BUDGET, plural, renderDetails, renderFinal, renderParticipants, Step, STEP_TITLES, STEPS,
+    ChoiceField, inviteDetails, plural, renderDetails, renderFinal, renderParticipants, Step, STEP_TITLES, STEPS,
 } from './secret-santa-picker-steps.js';
 import { copyText, dataIndex, InviteMode, pageUrl, renderInvite, renderRecipient } from './secret-santa-picker-share.js';
 
@@ -84,12 +84,7 @@ export class SecretSantaPicker extends WebComponentBase {
     }
 
     get details(): InviteDetails {
-        const budget = this.budgetChoice === OTHER_BUDGET ? this.customBudget : this.budgetChoice;
-        return {
-            groupName: this.groupName.trim().slice(0, SANTA_LINK_MAX_FIELD_LENGTH) || undefined,
-            budget: formatBudget(budget, this.currency) || undefined,
-            date: this.date || undefined,
-        };
+        return inviteDetails(this);
     }
 
     message(giver: string): string {
@@ -101,9 +96,12 @@ export class SecretSantaPicker extends WebComponentBase {
     }
 
     private onHashChange = () => {
-        const leaving = this.recipient !== null;
+        const wasRecipient = this.recipient !== null;
         this.recipient = readSantaLinkFromLocation();
-        if (leaving && !this.recipient) {
+        if (this.recipient && !wasRecipient) {
+            this.pendingFocus = '[data-recipient-heading]';
+            this.announcement = `Secret Santa result for ${this.recipient.giver}`;
+        } else if (wasRecipient && !this.recipient) {
             this.goTo(this.step);
         }
     };
@@ -235,7 +233,8 @@ export class SecretSantaPicker extends WebComponentBase {
         } else {
             this.copiedFor = null;
             this.previewFor = giver;
-            this.announcement = `Couldn't copy automatically. The message for ${giver} is shown so you can copy it.`;
+            this.pendingFocus = '[data-preview]';
+            this.announcement = `Couldn't copy automatically. The message for ${giver} is selected so you can copy it.`;
         }
     };
 
