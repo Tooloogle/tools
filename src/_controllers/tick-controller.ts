@@ -62,11 +62,12 @@ export class TickController implements ReactiveController {
     private tick = (): void => {
         this.stop();
         this.now = new Date();
-        this.host.requestUpdate();
-        this.options.onTick?.(this.now);
+        // Schedule before running callbacks: if onTick disconnects the host, hostDisconnected() clears this timeout.
         // Aim just past the next second boundary so displayed seconds never skip or repeat.
         const delay = 1000 - (Date.now() % 1000) + 5;
         this.timeoutId = setTimeout(this.tick, delay);
+        this.host.requestUpdate();
+        this.options.onTick?.(this.now);
     };
 
     private onVisibilityChange = (): void => {

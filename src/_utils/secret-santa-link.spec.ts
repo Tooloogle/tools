@@ -36,6 +36,17 @@ describe('secret santa link codec', () => {
         expect(decodeSantaLink(encodeSantaLink({ giver: 'A\uD800', receiver: 'B' }))?.giver).toBe('A\uFFFD');
     });
 
+    it('never returns a fragment its own decoder rejects', () => {
+        const filled = (char: string) => char.repeat(SANTA_LINK_MAX_FIELD_LENGTH);
+        const escaped = { giver: filled('\0'), receiver: filled('\0'), groupName: filled('\0'), budget: filled('\0'), date: filled('\0') };
+        expect(() => encodeSantaLink(escaped)).toThrow(RangeError);
+
+        const wide = { giver: filled('é'), receiver: filled('ü'), groupName: filled('ñ'), budget: filled('ç'), date: filled('ø') };
+        const fragment = encodeSantaLink(wide);
+        expect(fragment.length).toBeLessThanOrEqual(2048);
+        expect(decodeSantaLink(fragment)).toEqual(wide);
+    });
+
     it.each([
         ['empty', ''],
         ['null', null],

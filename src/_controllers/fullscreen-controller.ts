@@ -1,5 +1,6 @@
 import { ReactiveController, ReactiveControllerHost } from 'lit';
 import { isBrowser } from '../_utils/DomUtils.js';
+import { lockRootScroll, unlockRootScroll } from './scroll-lock.js';
 
 export type FullscreenMode = 'native' | 'overlay';
 
@@ -56,8 +57,10 @@ export class FullscreenController implements ReactiveController {
     mode: FullscreenMode | null = null;
 
     private pending = false;
+    // Bumped by exit() and disconnect so a native request still in flight can tell it was cancelled.
+    private entryToken = 0;
+    private discardingEntry = false;
     private savedStyle = '';
-    private savedRootOverflow = '';
     private overlayTarget: HTMLElement | null = null;
     private wakeLockSentinel: WakeLockSentinelLike | null = null;
 
@@ -94,6 +97,7 @@ export class FullscreenController implements ReactiveController {
 
         CHANGE_EVENTS.forEach(type => document.removeEventListener(type, this.onFullscreenChange));
         document.removeEventListener('visibilitychange', this.onVisibilityChange);
+        this.cancelPendingEntry();
         if (this.mode === 'native' && this.isNativeFullscreen()) {
             this.exitNative().catch(() => undefined);
         }
@@ -107,24 +111,37 @@ export class FullscreenController implements ReactiveController {
             return;
         }
 
+        const token = ++this.entryToken;
         const target = this.getTarget();
         if (this.nativeSupported) {
             this.pending = true;
             try {
                 await this.requestNative(target);
+                if (token !== this.entryToken) {
+                    await this.discardStaleNative();
+                    return;
+                }
+
                 this.setMode('native');
                 return;
             } catch {
                 // Fall through to the overlay (e.g. not allowed without a user gesture).
             } finally {
-                this.pending = false;
+                if (token === this.entryToken) {
+                    this.pending = false;
+                } else {
+                    this.discardingEntry = false;
+                }
             }
         }
 
-        this.enterOverlay(target);
+        if (token === this.entryToken && this.host.isConnected) {
+            this.enterOverlay(target);
+        }
     }
 
     async exit(): Promise<void> {
+        this.cancelPendingEntry();
         if (this.mode === 'overlay') {
             this.exitOverlay();
         } else if (this.mode === 'native' && this.isNativeFullscreen()) {
@@ -136,6 +153,22 @@ export class FullscreenController implements ReactiveController {
 
     toggle(): Promise<void> {
         return this.active ? this.exit() : this.enter();
+    }
+
+    private cancelPendingEntry(): void {
+        this.entryToken++;
+        if (this.pending) {
+            this.discardingEntry = true;
+        }
+
+        this.pending = false;
+    }
+
+    // exit() or disconnect happened while a native request was in flight and the browser granted it anyway.
+    private async discardStaleNative(): Promise<void> {
+        if (!this.active && !this.pending && this.isNativeFullscreen()) {
+            await this.exitNative().catch(() => undefined);
+        }
     }
 
     private getTarget(): HTMLElement {
@@ -171,9 +204,8 @@ export class FullscreenController implements ReactiveController {
     private enterOverlay(target: HTMLElement): void {
         this.overlayTarget = target;
         this.savedStyle = target.style.cssText;
-        this.savedRootOverflow = document.documentElement.style.overflow;
         Object.entries(OVERLAY_STYLES).forEach(([prop, value]) => target.style.setProperty(prop, value, 'important'));
-        document.documentElement.style.overflow = 'hidden';
+        lockRootScroll();
         document.addEventListener('keydown', this.onKeyDown, true);
         this.setMode('overlay');
     }
@@ -184,7 +216,7 @@ export class FullscreenController implements ReactiveController {
         }
 
         this.overlayTarget.style.cssText = this.savedStyle;
-        document.documentElement.style.overflow = this.savedRootOverflow;
+        unlockRootScroll();
         document.removeEventListener('keydown', this.onKeyDown, true);
         this.overlayTarget = null;
     }
@@ -215,7 +247,8 @@ export class FullscreenController implements ReactiveController {
 
         wakeLock.request('screen')
             .then(sentinel => {
-                if (this.active) {
+                // A fast exit/re-enter can leave two requests in flight; keep only one lock.
+                if (this.active && !this.wakeLockSentinel) {
                     this.wakeLockSentinel = sentinel;
                 } else {
                     sentinel.release().catch(() => undefined);
@@ -231,7 +264,9 @@ export class FullscreenController implements ReactiveController {
 
     private onFullscreenChange = (): void => {
         if (this.isNativeFullscreen()) {
-            this.setMode('native');
+            if (!this.discardingEntry) {
+                this.setMode('native');
+            }
         } else if (this.mode === 'native') {
             this.setMode(null);
         }
