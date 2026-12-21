@@ -1,6 +1,9 @@
 import { ReactiveController, ReactiveControllerHost } from 'lit';
 import { isBrowser } from '../_utils/DomUtils.js';
 import { lockRootScroll, unlockRootScroll } from './scroll-lock.js';
+import {
+    exitNativeFullscreen, FULLSCREEN_CHANGE_EVENTS, isFullscreenTarget, nativeFullscreenAvailable, NativeFullscreenRequest, requestNativeFullscreen,
+} from './native-fullscreen.js';
 
 export type FullscreenMode = 'native' | 'overlay';
 
@@ -13,16 +16,6 @@ export interface FullscreenControllerOptions {
     /** Best-effort Screen Wake Lock while fullscreen. Default false. */
     wakeLock?: boolean;
     onChange?: (mode: FullscreenMode | null) => void;
-}
-
-interface WebkitElement {
-    webkitRequestFullscreen?: () => Promise<void> | void;
-}
-
-interface WebkitDocument {
-    webkitFullscreenEnabled?: boolean;
-    webkitFullscreenElement?: Element | null;
-    webkitExitFullscreen?: () => Promise<void> | void;
 }
 
 interface WakeLockSentinelLike {
@@ -46,8 +39,6 @@ const OVERLAY_STYLES: Record<string, string> = {
     'box-sizing': 'border-box',
 };
 
-const CHANGE_EVENTS = ['fullscreenchange', 'webkitfullscreenchange'];
-
 /**
  * Fullscreen for a host (or an element in its shadow root). Uses the Fullscreen API
  * where available and falls back to a fixed full-viewport overlay (e.g. iPhone Safari).
@@ -56,10 +47,13 @@ const CHANGE_EVENTS = ['fullscreenchange', 'webkitfullscreenchange'];
 export class FullscreenController implements ReactiveController {
     mode: FullscreenMode | null = null;
 
-    private pending = false;
-    // Bumped by exit() and disconnect so a native request still in flight can tell it was cancelled.
-    private entryToken = 0;
-    private discardingEntry = false;
+    // At most one native request is in flight. exit() only withdraws interest (wantedToken = 0) and leaves the
+    // request to settle, so a late grant is caught and exited; enter() while it is in flight reuses it.
+    private requestSeq = 0;
+    private wantedToken = 0;
+    private inflightToken = 0;
+    private inflightSettled: Promise<void> | null = null;
+    private abortInflight: (() => void) | null = null;
     private savedStyle = '';
     private overlayTarget: HTMLElement | null = null;
     private wakeLockSentinel: WakeLockSentinelLike | null = null;
@@ -73,19 +67,12 @@ export class FullscreenController implements ReactiveController {
     }
 
     get nativeSupported(): boolean {
-        if (!isBrowser()) {
-            return false;
-        }
-
-        const doc = document as Document & WebkitDocument;
-        const enabled = doc.fullscreenEnabled ?? doc.webkitFullscreenEnabled ?? false;
-        const el = this.getTarget() as HTMLElement & WebkitElement;
-        return enabled && (typeof el.requestFullscreen === 'function' || typeof el.webkitRequestFullscreen === 'function');
+        return isBrowser() && nativeFullscreenAvailable(this.getTarget());
     }
 
     hostConnected(): void {
         if (isBrowser()) {
-            CHANGE_EVENTS.forEach(type => document.addEventListener(type, this.onFullscreenChange));
+            FULLSCREEN_CHANGE_EVENTS.forEach(type => document.addEventListener(type, this.onFullscreenChange));
             document.addEventListener('visibilitychange', this.onVisibilityChange);
         }
     }
@@ -95,57 +82,50 @@ export class FullscreenController implements ReactiveController {
             return;
         }
 
-        CHANGE_EVENTS.forEach(type => document.removeEventListener(type, this.onFullscreenChange));
+        FULLSCREEN_CHANGE_EVENTS.forEach(type => document.removeEventListener(type, this.onFullscreenChange));
         document.removeEventListener('visibilitychange', this.onVisibilityChange);
-        this.cancelPendingEntry();
+        // A detached element can't be fullscreen, so stop listening for the in-flight request.
+        this.wantedToken = 0;
+        this.abortInflight?.();
         if (this.mode === 'native' && this.isNativeFullscreen()) {
-            this.exitNative().catch(() => undefined);
+            exitNativeFullscreen().catch(() => undefined);
         }
 
         this.exitOverlay();
         this.setMode(null);
     }
 
-    async enter(): Promise<void> {
-        if (!isBrowser() || this.mode || this.pending) {
-            return;
+    enter(): Promise<void> {
+        if (!isBrowser() || this.mode) {
+            return Promise.resolve();
         }
 
-        const token = ++this.entryToken;
+        if (this.inflightSettled) {
+            this.wantedToken = this.inflightToken;
+            return this.inflightSettled;
+        }
+
         const target = this.getTarget();
-        if (this.nativeSupported) {
-            this.pending = true;
-            try {
-                await this.requestNative(target);
-                if (token !== this.entryToken) {
-                    await this.discardStaleNative();
-                    return;
-                }
-
-                this.setMode('native');
-                return;
-            } catch {
-                // Fall through to the overlay (e.g. not allowed without a user gesture).
-            } finally {
-                if (token === this.entryToken) {
-                    this.pending = false;
-                } else {
-                    this.discardingEntry = false;
-                }
-            }
-        }
-
-        if (token === this.entryToken && this.host.isConnected) {
+        if (!this.nativeSupported) {
             this.enterOverlay(target);
+            return Promise.resolve();
         }
+
+        const token = ++this.requestSeq;
+        this.wantedToken = token;
+        this.inflightToken = token;
+        const request = requestNativeFullscreen(target, () => this.isNativeFullscreen());
+        this.abortInflight = request.abort;
+        this.inflightSettled = this.settleNative(request, target, token);
+        return this.inflightSettled;
     }
 
     async exit(): Promise<void> {
-        this.cancelPendingEntry();
+        this.wantedToken = 0;
         if (this.mode === 'overlay') {
             this.exitOverlay();
         } else if (this.mode === 'native' && this.isNativeFullscreen()) {
-            await this.exitNative().catch(() => undefined);
+            await exitNativeFullscreen().catch(() => undefined);
         }
 
         this.setMode(null);
@@ -155,19 +135,31 @@ export class FullscreenController implements ReactiveController {
         return this.active ? this.exit() : this.enter();
     }
 
-    private cancelPendingEntry(): void {
-        this.entryToken++;
-        if (this.pending) {
-            this.discardingEntry = true;
+    private async settleNative(request: NativeFullscreenRequest, target: HTMLElement, token: number): Promise<void> {
+        let granted = false;
+        try {
+            await request.done;
+            granted = true;
+        } catch {
+            // Denied (e.g. no user gesture) or aborted on disconnect.
         }
 
-        this.pending = false;
+        this.inflightToken = 0;
+        this.inflightSettled = null;
+        this.abortInflight = null;
+        if (token !== this.wantedToken) {
+            await this.discardStaleGrant(granted);
+        } else if (granted) {
+            this.setMode('native');
+        } else if (this.host.isConnected && !this.mode) {
+            this.enterOverlay(target);
+        }
     }
 
-    // exit() or disconnect happened while a native request was in flight and the browser granted it anyway.
-    private async discardStaleNative(): Promise<void> {
-        if (!this.active && !this.pending && this.isNativeFullscreen()) {
-            await this.exitNative().catch(() => undefined);
+    // The entry was withdrawn while its request was in flight; undo a grant that isn't the current mode.
+    private async discardStaleGrant(granted: boolean): Promise<void> {
+        if (granted && this.mode !== 'native' && this.isNativeFullscreen()) {
+            await exitNativeFullscreen().catch(() => undefined);
         }
     }
 
@@ -175,30 +167,8 @@ export class FullscreenController implements ReactiveController {
         return this.options.target?.() ?? this.host;
     }
 
-    private async requestNative(target: HTMLElement & WebkitElement): Promise<void> {
-        if (typeof target.requestFullscreen === 'function') {
-            await target.requestFullscreen();
-        } else {
-            await target.webkitRequestFullscreen?.();
-        }
-    }
-
-    private async exitNative(): Promise<void> {
-        const doc = document as Document & WebkitDocument;
-        if (typeof doc.exitFullscreen === 'function') {
-            await doc.exitFullscreen();
-        } else {
-            await doc.webkitExitFullscreen?.();
-        }
-    }
-
     private isNativeFullscreen(): boolean {
-        const target = this.getTarget();
-        const root = target.getRootNode() as Document | ShadowRoot;
-        const doc = document as Document & WebkitDocument;
-        const current = root.fullscreenElement ?? doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
-        // Elements inside a shadow root are retargeted to the host at document level.
-        return current !== null && (current === target || current === this.host);
+        return isFullscreenTarget(this.getTarget(), this.host);
     }
 
     private enterOverlay(target: HTMLElement): void {
@@ -264,8 +234,12 @@ export class FullscreenController implements ReactiveController {
 
     private onFullscreenChange = (): void => {
         if (this.isNativeFullscreen()) {
-            if (!this.discardingEntry) {
+            if (this.inflightToken && this.inflightToken === this.wantedToken) {
                 this.setMode('native');
+            } else if (!this.inflightToken && this.mode !== 'native') {
+                // A grant nobody is waiting for: never adopt it over an exited state or the overlay.
+                // A withdrawn request still in flight is undone by settleNative() instead.
+                exitNativeFullscreen().catch(() => undefined);
             }
         } else if (this.mode === 'native') {
             this.setMode(null);
