@@ -93,7 +93,7 @@ export function renderInvite(host: SecretSantaPicker): TemplateResult {
         ${host.mode === 'links' ? renderLinks(host) : renderPhone(host)}
         <p class="muted m-0 text-center">${PRIVACY_NOTE}</p>
         <button type="button" class="btn-outline w-full" data-start-over @click=${host.startOver}>Start a new draw</button>
-        <p class="muted m-0 text-center">A new draw replaces this one, so everyone would need their new link.</p>`;
+        <p class="muted m-0 text-center" data-start-over-note>Links you've already shared keep working and keep showing this draw's assignments. If you start a new draw, send everyone their new link.</p>`;
 }
 
 export function renderRecipient(payload: SantaLinkPayload, makeOwnUrl: string): TemplateResult {

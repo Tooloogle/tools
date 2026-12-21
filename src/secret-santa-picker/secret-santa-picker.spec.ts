@@ -114,6 +114,13 @@ describe('secret-santa-picker web component test', () => {
             expect($$(el, '[data-chips] li')).toHaveLength(0);
         });
 
+        it('splits a pasted list even when its names are duplicates of each other', async () => {
+            const el = await mount();
+            const event = await paste(el, 'Ana, ana');
+            expect(event.defaultPrevented).toBe(true);
+            expect($$(el, '[data-chips] li > .break-all').map(text)).toEqual(['Ana']);
+        });
+
         it('caps the list at 100 names', async () => {
             const el = await mount();
             await paste(el, Array.from({ length: 105 }, (_, i) => `Person ${i}`).join('\n'));
@@ -258,6 +265,30 @@ describe('secret-santa-picker web component test', () => {
             delete (navigator as { clipboard?: unknown }).clipboard;
         });
 
+        it.each([
+            ['the Clipboard API is missing', undefined],
+            ['writeText rejects', { writeText: () => Promise.reject(new Error('denied')) }],
+        ])('does not count a person as invited when %s', async (_label, clipboard) => {
+            Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
+            const el = await mount();
+            await createDraw(el);
+            const row = $$(el, '[data-invite-row]')[0];
+            await click(el, buttonIn(row, 'Copy'));
+            await new Promise(resolve => setTimeout(resolve, 0));
+            await el.updateComplete;
+            expect(text($(el, '[data-sent-count]'))).toBe('Invited 0 of 4');
+            expect(text($(el, '[data-preview]'))).toContain('Hi Alice!');
+            delete (navigator as { clipboard?: unknown }).clipboard;
+        });
+
+        it('warns that shared links keep the old assignments after a new draw', async () => {
+            const el = await mount();
+            await createDraw(el);
+            const note = text($(el, '[data-start-over-note]'));
+            expect(note).toContain('keep working');
+            expect(note).toContain("this draw's assignments");
+        });
+
         it('starts over with the same names', async () => {
             const el = await mount();
             await createDraw(el);
@@ -297,6 +328,34 @@ describe('secret-santa-picker web component test', () => {
             }
 
             expect(text($(el, '[data-phone-heading]'))).toBe('Everyone has seen their result');
+        });
+
+        it('keeps who has seen their result across mode switches until a new draw', async () => {
+            const el = await mount();
+            await createDraw(el);
+            const nameButton = (name: string) => $$<HTMLButtonElement>(el, '[data-phone-list] button').find(b => text(b).includes(name))!;
+            await click(el, $(el, '[data-mode="phone"]'));
+            await click(el, nameButton('Bruno'));
+            await click(el, $(el, '[data-phone-reveal]'));
+            await click(el, $(el, '[data-phone-hide]'));
+            await click(el, nameButton('Chiara'));
+            await click(el, $(el, '[data-phone-reveal]'));
+
+            await click(el, $(el, '[data-mode="phone"]'));
+            expect($(el, '[data-phone-result]')).toBeNull();
+            expect(text(nameButton('Bruno'))).toContain('Seen');
+
+            await click(el, $(el, '[data-mode="links"]'));
+            await click(el, $(el, '[data-mode="phone"]'));
+            expect($(el, '[data-phone-result]')).toBeNull();
+            expect(text(nameButton('Bruno'))).toContain('Seen');
+
+            await click(el, $(el, '[data-start-over]'));
+            await click(el, $(el, '[data-continue]'));
+            await click(el, $(el, '[data-continue]'));
+            await click(el, $(el, '[data-create]'));
+            await click(el, $(el, '[data-mode="phone"]'));
+            expect(text(nameButton('Bruno'))).not.toContain('Seen');
         });
     });
 

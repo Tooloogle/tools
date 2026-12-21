@@ -45,6 +45,8 @@ describe('isNameList', () => {
         ['Ana, Ben', true],
         ['Ana', false],
         ['Ana\n', false],
+        ['Ana, ana', true],
+        ['Ana\nANA', true],
     ])('%j -> %s', (text, expected) => {
         expect(isNameList(text)).toBe(expected);
     });

@@ -59,9 +59,9 @@ export function describeAddResult(result: AddParticipantsResult): { notice: stri
     return { notice, announcement };
 }
 
-/** True when pasted text holds more than one name, so it should become several chips. */
+/** True when pasted text holds more than one entry, so it should become several chips. Duplicates still count. */
 export function isNameList(text: string): boolean {
-    return /[\n\r]/.test(text.trim()) || parseNames(text).length > 1;
+    return text.split(/[\n\r,]+/).filter(part => part.trim()).length > 1;
 }
 
 export function initials(name: string): string {

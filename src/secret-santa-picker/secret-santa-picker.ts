@@ -25,9 +25,8 @@ function dataIndex(e: Event): number {
 }
 
 /**
- * Secret Santa organiser. The draw runs in the browser; each person's result
- * travels only inside their personal link's fragment, and the organiser's list
- * never renders who draws whom. State fields are public for the template modules.
+ * Secret Santa organiser. The draw runs in the browser; each result travels only in that person's
+ * link fragment, and the organiser's list never renders who draws whom. State is public for the templates.
  */
 @customElement('secret-santa-picker')
 export class SecretSantaPicker extends WebComponentBase {
@@ -227,13 +226,13 @@ export class SecretSantaPicker extends WebComponentBase {
 
     onCopyClick = async (e: Event) => {
         const giver = this.names[dataIndex(e)];
-        this.markSent(giver);
         try {
             if (!hasClipboard()) {
                 throw new Error('Clipboard unavailable');
             }
 
             await navigator.clipboard.writeText(this.message(giver));
+            this.markSent(giver);
             this.copiedFor = giver;
             this.announcement = `Message for ${giver} copied.`;
         } catch {
@@ -250,7 +249,8 @@ export class SecretSantaPicker extends WebComponentBase {
 
     onModeClick = (e: Event) => {
         this.mode = (e.currentTarget as HTMLElement).dataset.mode as InviteMode;
-        this.resetPhone();
+        this.phoneGiver = null;
+        this.phoneRevealed = false;
         this.announcement = this.mode === 'links' ? 'Personal links' : 'Pass the phone';
     };
 
