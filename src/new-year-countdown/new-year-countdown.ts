@@ -2,54 +2,96 @@ import { html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { WebComponentBase } from '../_web-component/WebComponentBase.js';
 import newYearCountdownStyles from './new-year-countdown.css.js';
-import { getCountdownParts } from '../_utils/countdown.js';
-import { isBrowser } from '../_utils/DomUtils.js';
+import countdownArtStyles from '../_countdown-art/countdown-art.css.js';
+import countdownControlsStyles from '../_countdown-art/countdown-controls.css.js';
+import { fullscreenButton, variantSwitcher } from '../_countdown-art/countdown-controls.js';
+import { formatTargetDate, getCountdownParts, getCountdownTotals, getNewYearOccasion } from '../_utils/countdown.js';
+import { PersistedChoice } from '../_utils/persisted-choice.js';
+import { TickController } from '../_controllers/tick-controller.js';
+import { FullscreenController } from '../_controllers/fullscreen-controller.js';
+import {
+    NEW_YEAR_VARIANTS,
+    NEW_YEAR_VARIANT_LABELS,
+    NEW_YEAR_VARIANT_RENDERERS,
+    NewYearFrame,
+    NewYearVariant,
+} from './new-year-countdown-variants.js';
+
+export const NEW_YEAR_VARIANT_STORAGE_KEY = 't-new-year-countdown-variant';
 
 @customElement('new-year-countdown')
 export class NewYearCountdown extends WebComponentBase {
-    static override styles = [WebComponentBase.styles, newYearCountdownStyles];
+    static override styles = [
+        WebComponentBase.styles, countdownArtStyles, countdownControlsStyles, newYearCountdownStyles,
+    ];
 
-    @state() private now = new Date();
-    private intervalId: number | null = null;
+    @state() variant: NewYearVariant = 'night-town';
 
-    private get target() {
-        return new Date(2027, 0, 1);
-    }
+    private readonly choice = new PersistedChoice<NewYearVariant>(
+        NEW_YEAR_VARIANT_STORAGE_KEY, NEW_YEAR_VARIANTS, 'night-town');
+
+    private readonly clock = new TickController(this);
+
+    private readonly fullscreen = new FullscreenController(this, {
+        target: () => this.renderRoot.querySelector<HTMLElement>('.ca-display'),
+    });
+
+    private targetCache: { time: number; date: string; timeZoneName: string } | null = null;
 
     override connectedCallback() {
         super.connectedCallback();
-        if (isBrowser()) {
-            this.intervalId = window.setInterval(() => { this.now = new Date(); }, 1000);
-        }
+        this.variant = this.choice.get();
     }
 
-    override disconnectedCallback() {
-        super.disconnectedCallback();
-        if (this.intervalId !== null) {
-            window.clearInterval(this.intervalId);
-            this.intervalId = null;
+    private readonly onVariantChange = (e: Event) => {
+        const value = (e.target as HTMLInputElement).value;
+        if (this.choice.isAllowed(value)) {
+            this.variant = value;
+            this.choice.set(value);
         }
+    };
+
+    private readonly toggleFullscreen = () => {
+        this.fullscreen.toggle().catch(() => undefined);
+    };
+
+    private formattedTarget(target: Date) {
+        // Intl formatters are comparatively costly and the target changes once a year.
+        if (this.targetCache?.time !== target.getTime()) {
+            const { date, timeZoneName } = formatTargetDate(target);
+            this.targetCache = { time: target.getTime(), date, timeZoneName };
+        }
+
+        return this.targetCache;
+    }
+
+    private frame(): NewYearFrame {
+        const now = this.clock.now;
+        const occasion = getNewYearOccasion(now);
+        const { date, timeZoneName } = this.formattedTarget(occasion.target);
+        return {
+            units: getCountdownParts(occasion.target, now),
+            totals: getCountdownTotals(occasion.target, now),
+            year: occasion.year,
+            celebrating: occasion.celebrating,
+            date,
+            timeZoneName,
+        };
     }
 
     override render() {
-        const parts = getCountdownParts(this.target, this.now);
-        if (parts.done) {
-            return html`<p class="text-center text-3xl font-bold text-gray-900 dark:text-gray-100" role="status">Happy New Year 2027!</p>`;
-        }
-
-        const cells: [number, string][] = [
-            [parts.days, 'Days'], [parts.hours, 'Hours'], [parts.minutes, 'Minutes'], [parts.seconds, 'Seconds'],
-        ];
         return html`
-            <div class="text-gray-900 dark:text-gray-100" role="timer" aria-live="off">
-                <div class="grid grid-cols-4 gap-2 text-center">
-                    ${cells.map(([value, label]) => html`
-                        <div class="card">
-                            <div class="text-3xl sm:text-5xl font-mono font-bold">${String(value).padStart(2, '0')}</div>
-                            <div class="text-xs sm:text-sm uppercase">${label}</div>
-                        </div>`)}
-                </div>
-            </div>`;
+            ${variantSwitcher({
+                name: 'ny-variant',
+                variants: NEW_YEAR_VARIANTS,
+                labels: NEW_YEAR_VARIANT_LABELS,
+                current: this.variant,
+                onChange: this.onVariantChange,
+            })}
+            <section class="ca-display" aria-label="New Year countdown" data-variant=${this.variant}>
+                ${fullscreenButton(this.fullscreen.active, this.toggleFullscreen)}
+                ${NEW_YEAR_VARIANT_RENDERERS[this.variant](this.frame())}
+            </section>`;
     }
 }
 
