@@ -95,6 +95,35 @@ describe('christmas-countdown web component test', () => {
         }
     });
 
+    it('keeps keyboard focus inside the display while fullscreen and restores it on exit', async () => {
+        const component = await mount();
+        const button = root(component).querySelector<HTMLButtonElement>('.ca-fs-button')!;
+        const switcher = root(component).querySelector('.ca-switcher')!;
+        const tab = (shiftKey: boolean) => {
+            const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, composed: true, cancelable: true });
+            button.dispatchEvent(event);
+            return event;
+        };
+        const toggle = async () => {
+            button.click();
+            await Promise.resolve();
+            await component.updateComplete;
+        };
+
+        expect(tab(false).defaultPrevented).toBe(false);
+
+        await toggle();
+        button.focus();
+        expect(switcher.hasAttribute('inert')).toBe(true);
+        expect(tab(false).defaultPrevented).toBe(true);
+        expect(tab(true).defaultPrevented).toBe(true);
+        expect(root(component).activeElement).toBe(button);
+
+        await toggle();
+        expect(switcher.hasAttribute('inert')).toBe(false);
+        expect(tab(false).defaultPrevented).toBe(false);
+    });
+
     it('celebrates on Christmas Day instead of counting down', async () => {
         jest.setSystemTime(new Date(2026, 11, 25, 9, 30, 0));
         const component = await mount();

@@ -28,6 +28,11 @@ describe('countdown-art decoration', () => {
         const ys = [...mount(confettiDots({ count: 40, clearBand: [25, 75] })).querySelectorAll<HTMLElement>('.ca-dot')]
             .map(el => parseFloat(el.getAttribute('style')!.match(/--y:\s*([\d.]+)%/)![1]));
         expect(ys.every(y => y <= 25 || y >= 75)).toBe(true);
+        const masked = mount(confettiDots({ clearBand: [25, 75] })).querySelector<HTMLElement>('.ca-confetti')!;
+        expect(masked.hasAttribute('data-clear-band')).toBe(true);
+        expect(masked.style.getPropertyValue('--ca-band-top')).toBe('25%');
+        expect(masked.style.getPropertyValue('--ca-band-bottom')).toBe('75%');
+        expect(mount(confettiDots()).querySelector('.ca-confetti')!.hasAttribute('data-clear-band')).toBe(false);
         expect(mount(fireworkBursts({ count: 4 })).querySelectorAll('.ca-burst')).toHaveLength(4);
         expect(mount(snowflakeAccent()).querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
     });

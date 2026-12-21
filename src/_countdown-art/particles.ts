@@ -1,4 +1,4 @@
-import { html, svg, TemplateResult } from 'lit';
+import { html, nothing, svg, TemplateResult } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 import { round, seededRandom } from './random.js';
 
@@ -64,12 +64,18 @@ function dot(rand: () => number, clearBand?: [number, number]): TemplateResult {
 
 /**
  * Soft floating confetti dots for the retro LED backdrop. `clearBand` is a
- * vertical [top, bottom] percentage range kept free of dots (the digit row).
+ * vertical [top, bottom] percentage range kept free of dots (the digit row):
+ * dots start outside it, and the layer is masked so size or drift never
+ * carries one into it.
  */
 export function confettiDots(options: ParticleOptions & { clearBand?: [number, number] } = {}): TemplateResult {
     const rand = seededRandom(options.seed ?? 11);
     const dots = Array.from({ length: options.count ?? 28 }, () => dot(rand, options.clearBand));
-    return html`<div class="ca-layer ca-confetti ca-motion" aria-hidden="true">${dots}</div>`;
+    const band = options.clearBand
+        ? styleMap({ '--ca-band-top': `${options.clearBand[0]}%`, '--ca-band-bottom': `${options.clearBand[1]}%` })
+        : nothing;
+    return html`<div class="ca-layer ca-confetti ca-motion" aria-hidden="true"
+        ?data-clear-band=${Boolean(options.clearBand)} style=${band}>${dots}</div>`;
 }
 
 const SNOWFLAKE_ARMS = [0, 60, 120].map(angle => svg`<g transform=${`rotate(${angle} 12 12)`}>

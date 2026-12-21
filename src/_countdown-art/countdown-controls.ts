@@ -10,6 +10,8 @@ export interface VariantSwitcherOptions<T extends string> {
     labels: Record<T, string>;
     current: T;
     onChange: (event: Event) => void;
+    /** Takes the switcher out of focus order and the accessibility tree (e.g. while fullscreen hides it). */
+    inert?: boolean;
 }
 
 /** Native radio group styled as pills, so arrow keys and screen readers work out of the box. */
@@ -21,10 +23,35 @@ export function variantSwitcher<T extends string>(options: VariantSwitcherOption
                 .checked=${value === current} @change=${onChange} />
             <span>${labels[value]}</span>
         </label>`);
-    return html`<fieldset class="ca-switcher">
+    return html`<fieldset class="ca-switcher" ?inert=${options.inert ?? false}>
         <legend class="ca-sr-only">Countdown style</legend>
         ${pills}
     </fieldset>`;
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), '
+    + 'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Keeps Tab / Shift+Tab cycling inside `container`. Use as a keydown handler while the
+ * countdown is fullscreen: the overlay fallback covers the page but doesn't stop focus
+ * from reaching what it hides.
+ */
+export function containFocus(event: KeyboardEvent, container: Element): void {
+    if (event.key !== 'Tab') {
+        return;
+    }
+
+    const items = [...container.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const active = (container.getRootNode() as Document | ShadowRoot).activeElement as HTMLElement | null;
+    const index = active ? items.indexOf(active) : -1;
+    const atEdge = event.shiftKey ? index <= 0 : index === -1 || index === items.length - 1;
+    if (!atEdge) {
+        return;
+    }
+
+    event.preventDefault();
+    items[event.shiftKey ? items.length - 1 : 0]?.focus();
 }
 
 /** 44px toggle whose accessible name tracks the fullscreen state. */

@@ -278,6 +278,14 @@
     to { transform: translate(var(--dx), -18px); opacity: 0.8; }
 }
 
+/* Hard guarantee for clearBand: whatever a dot's size or drift, nothing paints inside the band. */
+.ca-confetti[data-clear-band] {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--ca-band-top) - 3%), transparent var(--ca-band-top),
+        transparent var(--ca-band-bottom), #000 calc(var(--ca-band-bottom) + 3%));
+    mask-image: linear-gradient(to bottom, #000 calc(var(--ca-band-top) - 3%), transparent var(--ca-band-top),
+        transparent var(--ca-band-bottom), #000 calc(var(--ca-band-bottom) + 3%));
+}
+
 .ca-burst {
     opacity: 0.85;
     transform-box: fill-box;
