@@ -1,0 +1,425 @@
+/* Shared presentation for the festive countdown tools (src/_countdown-art).
+ * Tools add `countdownArtStyles` to their `styles` array. Scenes carry their
+ * own dark backgrounds, so they look identical in light and dark mode; only
+ * the standalone digit accent and labels follow the host theme. */
+
+:host {
+    --ca-accent: #be185d;
+}
+
+:host(.dark) {
+    --ca-accent: #f9a8d4;
+}
+
+.ca-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---------- Timer + labels ---------- */
+
+.ca-timer {
+    container-type: inline-size;
+    width: 100%;
+}
+
+.ca-label {
+    display: block;
+    margin-top: 0.4em;
+    font-size: 0.7rem;
+    font-size: clamp(0.625rem, 2.2cqi, 1.1rem);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ca-label-color, currentColor);
+}
+
+.ca-label-short {
+    display: none;
+}
+
+/* Very narrow timers: compact labels so every unit stays on one row. */
+@container (max-width: 15rem) {
+    .ca-label-long {
+        display: none;
+    }
+
+    .ca-label-short {
+        display: inline;
+    }
+
+    .ca-label {
+        letter-spacing: 0.06em;
+    }
+
+    .ca-led-unit {
+        font-size: 1.1em;
+        letter-spacing: 0.04em;
+    }
+}
+
+.ca-digit-font,
+.ca-big-value,
+.ca-flip-card {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+/* ---------- Big digits ---------- */
+
+.ca-big {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: center;
+    column-gap: clamp(0.5rem, 4cqi, 3rem);
+    text-align: center;
+}
+
+.ca-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+}
+
+.ca-big-value {
+    font-size: 2.25rem;
+    font-size: clamp(1.75rem, 12cqi, 9rem);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    color: var(--ca-digit-color, currentColor);
+}
+
+.ca-big .ca-accent .ca-big-value {
+    color: var(--ca-accent);
+}
+
+/* ---------- Flip cards ---------- */
+
+.ca-flip {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: clamp(0.25rem, 2.6cqi, 1.75rem);
+}
+
+.ca-flip-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.ca-flip-cards {
+    display: flex;
+    gap: clamp(0.15rem, 0.8cqi, 0.5rem);
+    perspective: 500px;
+}
+
+.ca-flip-card {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0.78em;
+    padding: 0.14em 0.1em;
+    border-radius: 0.14em;
+    background: linear-gradient(#2c3149 0 50%, #22263b 50% 100%);
+    color: #ffffff;
+    font-size: 2rem;
+    font-size: clamp(1rem, 8.5cqi, 7rem);
+    box-shadow: 0 0.06em 0.14em rgba(0, 0, 0, 0.45), inset 0 -0.04em 0 rgba(0, 0, 0, 0.35);
+}
+
+.ca-flip-card::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.ca-flip-large .ca-flip-card {
+    padding-inline: 0.22em;
+    font-size: clamp(1.25rem, 11cqi, 9rem);
+}
+
+.ca-flip .ca-accent .ca-flip-card {
+    color: var(--ca-flip-accent, #ff9ccc);
+}
+
+.ca-flip-face {
+    display: inline-block;
+    animation: ca-flip 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes ca-flip {
+    from { transform: rotateX(-80deg); opacity: 0.2; }
+    to { transform: none; opacity: 1; }
+}
+
+/* ---------- Seven-segment LED ---------- */
+
+.ca-led {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0.45em;
+    color: var(--ca-led-color, #ff8a1f);
+    font-size: 0.75rem;
+    font-size: clamp(0.45rem, 3.9cqi, 4rem);
+}
+
+.ca-7seg {
+    display: block;
+    height: 2.4em;
+    width: auto;
+    overflow: visible;
+    filter: drop-shadow(0 0 0.12em rgba(255, 138, 31, 0.6));
+}
+
+.ca-seg-on {
+    fill: currentColor;
+}
+
+.ca-seg-off {
+    fill: currentColor;
+    opacity: 0.08;
+}
+
+.ca-led-unit {
+    padding-bottom: 0.1em;
+    font: 700 0.9em/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    letter-spacing: 0.16em;
+}
+
+/* ---------- Particles ---------- */
+
+.ca-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* Each flake is a full-height column so translateY percentages span the stage. */
+.ca-flake {
+    position: absolute;
+    top: 0;
+    left: var(--x);
+    width: var(--s);
+    height: 100%;
+    transform: translateY(calc(var(--y0) - 100%));
+    animation: ca-fall var(--d) linear var(--delay) infinite;
+}
+
+.ca-flake::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    background: #ffffff;
+    opacity: 0.85;
+    animation: ca-sway calc(var(--d) / 3) ease-in-out var(--delay) infinite alternate;
+}
+
+@keyframes ca-fall {
+    from { transform: translateY(-102%); }
+    to { transform: translateY(2%); }
+}
+
+@keyframes ca-sway {
+    to { transform: translateX(var(--drift)); }
+}
+
+.ca-sparkle {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--s);
+    height: var(--s);
+    fill: #fff4c2;
+    animation: ca-twinkle var(--d) ease-in-out var(--delay) infinite alternate;
+}
+
+@keyframes ca-twinkle {
+    from { opacity: 0.15; transform: scale(0.6); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.ca-dot {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    background: var(--c);
+    opacity: 0.5;
+    animation: ca-float var(--d) ease-in-out var(--delay) infinite alternate;
+}
+
+@keyframes ca-float {
+    to { transform: translate(var(--dx), -18px); opacity: 0.8; }
+}
+
+.ca-burst {
+    opacity: 0.85;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ca-burst var(--d) ease-out var(--delay) infinite;
+}
+
+@keyframes ca-burst {
+    0% { transform: scale(0.15); opacity: 0; }
+    12% { opacity: 1; }
+    55% { transform: scale(1); opacity: 0.9; }
+    100% { transform: scale(1.1); opacity: 0; }
+}
+
+.ca-window-twinkle,
+.ca-bulb {
+    animation: ca-glow 3.2s ease-in-out var(--delay, 0s) infinite alternate;
+}
+
+@keyframes ca-glow {
+    from { opacity: 0.55; }
+    to { opacity: 1; }
+}
+
+.ca-snowflake {
+    display: inline-block;
+    width: 0.9em;
+    height: 0.9em;
+    vertical-align: -0.1em;
+    animation: ca-spin 16s linear infinite;
+}
+
+@keyframes ca-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Static fallback: every layer keeps its resting position, nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+    .ca-motion,
+    .ca-motion *,
+    .ca-motion *::after,
+    .ca-flip-face {
+        animation: none !important;
+    }
+}
+
+/* ---------- Stage + themes ---------- */
+
+.ca-stage {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    min-height: 20rem;
+    min-height: clamp(20rem, 42vw, 36rem);
+    overflow: hidden;
+    border-radius: 1rem;
+    padding: clamp(1rem, 4vw, 3rem) clamp(0.75rem, 3vw, 2rem);
+    color: #ffffff;
+    container-type: inline-size;
+}
+
+.ca-stage-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+
+.ca-scene {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.ca-stage-content {
+    width: 100%;
+    display: grid;
+    justify-items: center;
+}
+
+.ca-panel {
+    /* A definite width is required: the timer inside is an inline-size container,
+       so a fit-content panel would collapse it to its minimum. */
+    width: min(100%, 48rem);
+    padding: clamp(0.75rem, 3cqi, 2rem) clamp(0.75rem, 4cqi, 2.75rem);
+    border-radius: 1rem;
+    background: rgba(8, 12, 30, 0.76);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    text-align: center;
+}
+
+.ca-theme-winter {
+    --ca-accent: #ff9ccc;
+    --ca-digit-color: #ffffff;
+    --ca-label-color: #dbeafe;
+    background: #12304f;
+}
+
+.ca-theme-santa {
+    --ca-accent: #ffd166;
+    --ca-flip-accent: #ffd166;
+    --ca-label-color: #ffe4e6;
+    background: #7d0f19;
+}
+
+/* Santa's bright white hat brim reads as a grey bar through a translucent panel. */
+.ca-theme-santa .ca-panel {
+    background: rgba(36, 6, 14, 0.94);
+}
+
+.ca-theme-night {
+    --ca-accent: #ff9ccc;
+    --ca-digit-color: #ffffff;
+    --ca-label-color: #dbe4ff;
+    background: #0b1437;
+}
+
+/* Fullscreen: keep the clock tower clear of the digits. The scene scales by s = max(vw/800, vh/450), so with the
+   tower nudged to x=602 its left edge sits 202s right of centre; the panel stays 1.5rem short of it on each side. */
+:host([data-fullscreen]) .ca-theme-night .ca-tower {
+    transform: translateX(40px);
+}
+
+:host([data-fullscreen]) .ca-theme-night .ca-panel {
+    width: min(100%, 80rem, calc(max(50.5vw, 89.8vh) - 3rem));
+}
+
+.ca-theme-glow {
+    --ca-accent: #ffa8d6;
+    --ca-digit-color: #ffd166;
+    --ca-label-color: #fde7b0;
+    background: #0b0a26;
+}
+
+.ca-theme-glow .ca-big-value {
+    text-shadow: 0 0 0.25em rgba(255, 193, 77, 0.5);
+}
+
+.ca-theme-led {
+    --ca-label-color: #ffb066;
+    background: #000000;
+}
