@@ -197,6 +197,47 @@ describe('countdown-timer finish alerts', () => {
         expect(document.title).toBe('Tools');
     });
 
+    it('keeps a single title prefix with two timers and restores it once both are gone', async () => {
+        const first = await mount();
+        const second = await mount();
+        await click(first, 'button[data-minutes="1"]');
+        await click(second, 'button[data-minutes="5"]');
+        jest.advanceTimersByTime(1000);
+        expect(document.title).toBe('00:04:59 - Tools');
+
+        jest.advanceTimersByTime(60_000);
+        expect(document.title).toBe("Time's up! - Tools");
+
+        first.remove();
+        expect(document.title).toBe('00:03:59 - Tools');
+        second.remove();
+        expect(document.title).toBe('Tools');
+    });
+
+    it('lets unchecking win over a permission request that is still pending', async () => {
+        let grant = (_answer: string) => {};
+        FakeNotification.requestPermission.mockImplementationOnce(() => new Promise<string>(resolve => {
+            grant = resolve;
+        }));
+        const component = await mount();
+        const checkbox = find<HTMLInputElement>(component, 'input[name="notify"]')!;
+        await click(component, 'button[data-minutes="1"]');
+        await click(component, 'input[name="notify"]');
+        jest.advanceTimersByTime(1000);
+        await component.updateComplete;
+        expect(checkbox.checked).toBe(true);
+
+        await click(component, 'input[name="notify"]');
+        FakeNotification.permission = 'granted';
+        grant('granted');
+        await component.updateComplete;
+        jest.advanceTimersByTime(61_000);
+
+        expect(checkbox.checked).toBe(false);
+        expect(localStorage.getItem(NOTIFY_STORAGE_KEY)).toBe('off');
+        expect(FakeNotification.shown).toEqual([]);
+    });
+
     it('notifies on finish only after permission is granted from the checkbox', async () => {
         const component = await mount();
         expect(FakeNotification.requestPermission).not.toHaveBeenCalled();

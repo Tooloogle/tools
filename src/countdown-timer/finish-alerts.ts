@@ -20,6 +20,8 @@ export class FinishAlerts implements ReactiveController {
 
     private timer: Timer | null = null;
     private awaitingGesture = false;
+    private notifyPending = false;
+    private notifyRequest = 0;
     private notification: Notification | null = null;
     private readonly alarm = new Alarm(() => this.onAudioChange());
     private readonly title = new DocumentTitle();
@@ -37,6 +39,11 @@ export class FinishAlerts implements ReactiveController {
 
     get notifySupported(): boolean {
         return typeof Notification !== 'undefined';
+    }
+
+    /** Stays checked while the permission prompt is open. */
+    get notifyChecked(): boolean {
+        return this.notifyOn || this.notifyPending;
     }
 
     hostConnected(): void {
@@ -95,7 +102,14 @@ export class FinishAlerts implements ReactiveController {
     }
 
     async setNotify(on: boolean): Promise<void> {
+        const request = ++this.notifyRequest;
+        this.notifyPending = on;
         const granted = on && await Notification.requestPermission() === 'granted';
+        if (request !== this.notifyRequest) {
+            return;
+        }
+
+        this.notifyPending = false;
         this.notifyOn = granted;
         this.notifyDenied = on && !granted;
         this.notifyChoice.set(granted ? 'on' : 'off');

@@ -61,7 +61,7 @@ export function presetButtons(onPreset: Handler): TemplateResult {
 
 export interface AlertOptions {
     soundOn: boolean;
-    notifyOn: boolean;
+    notifyChecked: boolean;
     notifyDenied: boolean;
     notifySupported: boolean;
     onSoundChange: Handler;
@@ -69,9 +69,9 @@ export interface AlertOptions {
 }
 
 export function alertOptions(options: AlertOptions): TemplateResult {
-    const { soundOn, notifyOn, notifyDenied, notifySupported, onSoundChange, onNotifyChange } = options;
+    const { soundOn, notifyChecked, notifyDenied, notifySupported, onSoundChange, onNotifyChange } = options;
     const notify = html`<label class="flex items-center gap-2 cursor-pointer">
-        <input type="checkbox" name="notify" .checked=${live(notifyOn)} @change=${onNotifyChange} />
+        <input type="checkbox" name="notify" .checked=${live(notifyChecked)} @change=${onNotifyChange} />
         Notify me
     </label>`;
     const denied = html`<p class="text-center text-sm text-red-600 dark:text-red-400" role="alert">

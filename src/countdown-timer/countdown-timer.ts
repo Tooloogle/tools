@@ -237,7 +237,7 @@ export class CountdownTimer extends WebComponentBase {
 
     private renderSetup(): TemplateResult {
         const locked = this.timer.status === 'running' || this.timer.status === 'paused';
-        const { soundOn, notifyOn, notifyDenied, notifySupported } = this.alerts;
+        const { soundOn, notifyChecked, notifyDenied, notifySupported } = this.alerts;
         return html`
             <form class="space-y-4" novalidate @submit=${this.onSubmit}>
                 ${durationInputs(this.fields, locked, this.onFieldInput)}
@@ -245,7 +245,7 @@ export class CountdownTimer extends WebComponentBase {
             </form>
             ${presetButtons(this.onPreset)}
             ${alertOptions({
-                soundOn, notifyOn, notifyDenied, notifySupported,
+                soundOn, notifyChecked, notifyDenied, notifySupported,
                 onSoundChange: this.onSoundChange,
                 onNotifyChange: this.onNotifyChange,
             })}`;
