@@ -1,10 +1,22 @@
 import { html, nothing, TemplateResult } from 'lit';
 import { WebComponentBase } from '../_web-component/WebComponentBase.js';
 import countdownTimerStyles from './countdown-timer.css.js';
+import countdownArtStyles from '../_countdown-art/countdown-art.css.js';
+import countdownControlsStyles from '../_countdown-art/countdown-controls.css.js';
+import { containFocus, fullscreenButton, variantSwitcher } from '../_countdown-art/countdown-controls.js';
 import { customElement, property, state } from 'lit/decorators.js';
-import { live } from 'lit/directives/live.js';
 import { isBrowser } from '../_utils/DomUtils.js';
+import { PersistedChoice } from '../_utils/persisted-choice.js';
+import { FullscreenController } from '../_controllers/fullscreen-controller.js';
 import { FinishAlerts } from './finish-alerts.js';
+import { actionButtons, alertOptions, durationInputs, presetButtons } from './countdown-timer-controls.js';
+import {
+    TIMER_VARIANTS,
+    TIMER_VARIANT_LABELS,
+    TIMER_VARIANT_RENDERERS,
+    TimerVariant,
+    TimerView,
+} from './countdown-timer-variants.js';
 import {
     createTimer,
     durationFrom,
@@ -13,37 +25,36 @@ import {
     pauseTimer,
     settleTimer,
     startTimer,
-    TimeFields,
     timeLeft,
     Timer,
-    TimerStatus,
+    timeUnits,
     toTimeFields,
 } from './timer-state.js';
 
+export const TIMER_VARIANT_STORAGE_KEY = 't-countdown-timer-variant';
+
 const DEFAULT_DURATION_MS = 5 * 60_000;
-const PRESET_MINUTES = [1, 5, 10, 15];
-const FIELDS: { name: keyof TimeFields; label: string; max: number }[] = [
-    { name: 'hours', label: 'Hours', max: 99 },
-    { name: 'minutes', label: 'Minutes', max: 59 },
-    { name: 'seconds', label: 'Seconds', max: 59 },
-];
-const PRIMARY_LABELS: Record<TimerStatus, string> = {
-    idle: 'Start',
-    running: 'Pause',
-    paused: 'Resume',
-    finished: 'Start',
-};
 
 @customElement('countdown-timer')
 export class CountdownTimer extends WebComponentBase {
-    static override styles = [WebComponentBase.styles, countdownTimerStyles];
+    static override styles = [
+        WebComponentBase.styles, countdownArtStyles, countdownControlsStyles, countdownTimerStyles,
+    ];
 
     @property({ type: Number }) targetTime = 0;
     @property({ type: String }) display = formatTime(DEFAULT_DURATION_MS);
     @property({ type: Boolean }) isRunning = false;
+    @state() variant: TimerVariant = 'digital';
     @state() private timer = createTimer(DEFAULT_DURATION_MS);
     @state() private fields = toTimeFields(DEFAULT_DURATION_MS);
+    /** Time left, rounded up to the second shown. */
+    @state() private left = DEFAULT_DURATION_MS;
+    private readonly choice = new PersistedChoice<TimerVariant>(TIMER_VARIANT_STORAGE_KEY, TIMER_VARIANTS, 'digital');
     private readonly alerts = new FinishAlerts(this);
+    private readonly fullscreen = new FullscreenController(this, {
+        target: () => this.renderRoot.querySelector<HTMLElement>('.ca-display'),
+        wakeLock: true,
+    });
     private intervalId: number | undefined;
     private finishId: number | undefined;
     private scheduledEnd = 0;
@@ -55,6 +66,7 @@ export class CountdownTimer extends WebComponentBase {
             return;
         }
 
+        this.variant = this.choice.get();
         if (!this.queryRead) {
             this.queryRead = true;
             this.startFromQuery();
@@ -88,7 +100,9 @@ export class CountdownTimer extends WebComponentBase {
         this.timer = timer;
         this.isRunning = timer.status === 'running';
         this.targetTime = timer.endsAt;
-        this.display = formatTime(timeLeft(timer, Date.now()));
+        const left = timeLeft(timer, Date.now());
+        this.left = Math.ceil(left / 1000) * 1000;
+        this.display = formatTime(left);
         this.alerts.update(timer, this.display);
         this.syncTicking();
     }
@@ -120,6 +134,10 @@ export class CountdownTimer extends WebComponentBase {
 
     private onSubmit(event: Event) {
         event.preventDefault();
+        this.onToggle();
+    }
+
+    private onToggle() {
         this.alerts.unlock();
         const action = this.isRunning ? pauseTimer : startTimer;
         this.apply(action(this.timer, Date.now()));
@@ -165,87 +183,87 @@ export class CountdownTimer extends WebComponentBase {
         }
     }
 
-    private renderFields(): TemplateResult[] {
-        const locked = this.timer.status === 'running' || this.timer.status === 'paused';
-        return FIELDS.map(({ name, label, max }) => html`
-            <label class="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
-                ${label}
-                <input class="form-input w-20 text-center text-gray-900 dark:text-gray-100 disabled:opacity-60"
-                    type="number" inputmode="numeric" min="0" max=${max} name=${name}
-                    .value=${this.fields[name]} ?disabled=${locked} @input=${this.onFieldInput} />
-            </label>`);
+    private onVariantChange(event: Event) {
+        const value = (event.target as HTMLInputElement).value;
+        if (this.choice.isAllowed(value)) {
+            this.variant = value;
+            this.choice.set(value);
+        }
     }
 
-    private renderForm(): TemplateResult {
+    private toggleFullscreen() {
+        this.fullscreen.toggle().catch(() => undefined);
+    }
+
+    private onDisplayKeydown(event: KeyboardEvent) {
+        if (this.fullscreen.active) {
+            containFocus(event, event.currentTarget as Element);
+        }
+    }
+
+    /** `onPrimary` is only needed outside the form. */
+    private renderActions(onPrimary?: () => void): TemplateResult {
         const { status, duration } = this.timer;
-        return html`
-            <form class="space-y-4" novalidate @submit=${this.onSubmit}>
-                <div class="flex justify-center gap-2">${this.renderFields()}</div>
-                <div class="flex gap-2 flex-wrap justify-center">
-                    <button type="submit" class="btn btn-blue" ?disabled=${status === 'idle' && duration === 0}>
-                        ${PRIMARY_LABELS[status]}
-                    </button>
-                    <button type="button" data-action="reset"
-                        class="btn bg-gray-600 hover:bg-gray-700 dark:bg-gray-600 dark:hover:bg-gray-500"
-                        ?disabled=${status === 'idle'} @click=${this.onReset}>Reset</button>
-                    <button type="button" data-action="add-minute" class="btn btn-green"
-                        @click=${this.onAddMinute}>+1 min</button>
-                </div>
-            </form>`;
+        return actionButtons({
+            status, duration, onPrimary, onReset: this.onReset, onAddMinute: this.onAddMinute,
+        });
     }
 
-    private renderPresets(): TemplateResult {
-        const buttons = PRESET_MINUTES.map(minutes => html`
-            <button type="button" class="btn btn-blue btn-sm" data-minutes=${minutes}
-                @click=${this.onPreset}>${minutes} min</button>`);
-        return html`<div class="flex gap-2 flex-wrap justify-center" role="group" aria-label="Quick start">
-            ${buttons}
-        </div>`;
+    private view(): TimerView {
+        const { duration } = this.timer;
+        return {
+            display: this.display,
+            units: timeUnits(this.left),
+            progress: duration ? Math.min(1, this.left / duration) : 0,
+        };
     }
 
-    private renderAlertOptions(): TemplateResult {
-        const { soundOn, notifyOn, notifyDenied, notifySupported } = this.alerts;
-        const notify = html`<label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="notify" .checked=${live(notifyOn)} @change=${this.onNotifyChange} />
-            Notify me
-        </label>`;
-        const denied = html`<p class="text-center text-sm text-red-600 dark:text-red-400" role="alert">
-            Notifications are not allowed for this site.
-        </p>`;
-        return html`
-            <div class="flex flex-wrap justify-center gap-4 text-sm text-gray-600 dark:text-gray-400">
-                <label class="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" name="sound" .checked=${live(soundOn)} @change=${this.onSoundChange} />
-                    Alarm sound
-                </label>
-                ${notifySupported ? notify : nothing}
-            </div>
-            ${notifyDenied ? denied : nothing}`;
-    }
-
+    // Everything here stays visible in fullscreen.
     private renderDisplay(): TemplateResult {
         const finished = this.timer.status === 'finished';
-        const color = finished
-            ? 'timer-finished text-red-600 dark:text-red-400'
-            : 'text-blue-600 dark:text-blue-400';
         const enableSound = html`<button type="button" data-action="enable-sound" class="btn btn-blue btn-sm"
             @click=${this.onEnableSound}>Enable alarm sound</button>`;
-        return html`<div class="text-center">
-            <div class="text-5xl sm:text-6xl font-mono font-bold ${color}" role="timer"
-                aria-live="off">${this.display}</div>
-            <p class="mt-2 min-h-7 text-lg font-semibold text-red-600 dark:text-red-400"
-                role="status">${finished ? "Time's up!" : ''}</p>
-            ${this.alerts.soundBlocked ? enableSound : nothing}
-        </div>`;
+        return html`<section class="ca-display" aria-label="Countdown timer display" data-variant=${this.variant}
+            @keydown=${this.onDisplayKeydown}>
+            ${fullscreenButton(this.fullscreen.active, this.toggleFullscreen)}
+            <div class="ct-screen ct-${this.variant} ${finished ? 'ct-finished' : ''}">
+                ${TIMER_VARIANT_RENDERERS[this.variant](this.view())}
+                <p class="ct-status" role="status">${finished ? "Time's up!" : ''}</p>
+                ${this.alerts.soundBlocked ? enableSound : nothing}
+                ${this.fullscreen.active ? this.renderActions(this.onToggle) : nothing}
+            </div>
+        </section>`;
+    }
+
+    private renderSetup(): TemplateResult {
+        const locked = this.timer.status === 'running' || this.timer.status === 'paused';
+        const { soundOn, notifyOn, notifyDenied, notifySupported } = this.alerts;
+        return html`
+            <form class="space-y-4" novalidate @submit=${this.onSubmit}>
+                ${durationInputs(this.fields, locked, this.onFieldInput)}
+                ${this.renderActions()}
+            </form>
+            ${presetButtons(this.onPreset)}
+            ${alertOptions({
+                soundOn, notifyOn, notifyDenied, notifySupported,
+                onSoundChange: this.onSoundChange,
+                onNotifyChange: this.onNotifyChange,
+            })}`;
     }
 
     override render() {
         return html`
+            ${variantSwitcher({
+                name: 'ct-variant',
+                variants: TIMER_VARIANTS,
+                labels: TIMER_VARIANT_LABELS,
+                current: this.variant,
+                onChange: this.onVariantChange,
+                inert: this.fullscreen.active,
+            })}
             <div class="space-y-4">
                 ${this.renderDisplay()}
-                ${this.renderForm()}
-                ${this.renderPresets()}
-                ${this.renderAlertOptions()}
+                ${this.renderSetup()}
                 <p class="text-center text-sm text-gray-600 dark:text-gray-400">
                     Start from a link with <code class="whitespace-nowrap">?minutes=5</code>
                     or <code class="whitespace-nowrap">?h=1&m=30&s=15</code>

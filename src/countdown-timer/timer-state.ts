@@ -1,4 +1,4 @@
-import { pad2 } from '../_countdown-art/countdown-units.js';
+import { CountdownUnits, pad2 } from '../_countdown-art/countdown-units.js';
 
 export const MAX_DURATION_MS = (99 * 3600 + 59 * 60 + 59) * 1000;
 
@@ -45,6 +45,12 @@ function splitTime(ms: number): [number, number, number] {
 
 export function formatTime(ms: number): string {
     return splitTime(ms).map(pad2).join(':');
+}
+
+/** The same rounded time as separate units, with hours running past 24. */
+export function timeUnits(ms: number): CountdownUnits {
+    const [hours, minutes, seconds] = splitTime(ms);
+    return { days: 0, hours, minutes, seconds };
 }
 
 export function toTimeFields(ms: number): TimeFields {

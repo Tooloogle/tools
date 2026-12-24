@@ -8,6 +8,7 @@ import {
     UNIT_SHORT_LABELS,
     describeCountdown,
     pad2,
+    unitKeys,
     wholeUnit,
 } from './countdown-units.js';
 
@@ -16,6 +17,10 @@ export interface DigitOptions {
     label?: string;
     /** Highlight the seconds group with `--ca-accent`. Defaults to true. */
     accentSeconds?: boolean;
+}
+
+export interface FlipOptions extends DigitOptions {
+    hideDays?: boolean;
 }
 
 /**
@@ -27,9 +32,10 @@ export function timerFrame(
     units: CountdownUnits,
     visual: TemplateResult,
     label?: string,
+    hideDays?: boolean,
 ): TemplateResult {
     return html`<div class="ca-timer" role="timer" aria-live="off" aria-atomic="true">
-        <span class="ca-sr-only">${describeCountdown(units, label)}</span>
+        <span class="ca-sr-only">${describeCountdown(units, label, hideDays)}</span>
         <div class="ca-timer-visual" aria-hidden="true">${visual}</div>
     </div>`;
 }
@@ -72,10 +78,10 @@ function flipGroup(key: UnitKey, chars: string[], accentSeconds: boolean): Templ
 }
 
 /** Flip-clock cards: one large card for days, two-digit cards for the rest. */
-export function flipDigits(units: CountdownUnits, options: DigitOptions = {}): TemplateResult {
+export function flipDigits(units: CountdownUnits, options: FlipOptions = {}): TemplateResult {
     const accentSeconds = options.accentSeconds ?? true;
-    const groups = UNIT_KEYS.map(key => key === 'days'
+    const groups = unitKeys(options.hideDays).map(key => key === 'days'
         ? flipGroup(key, [String(wholeUnit(units.days))], accentSeconds)
         : flipGroup(key, [...pad2(units[key])], accentSeconds));
-    return timerFrame(units, html`<div class="ca-flip">${groups}</div>`, options.label);
+    return timerFrame(units, html`<div class="ca-flip">${groups}</div>`, options.label, options.hideDays);
 }

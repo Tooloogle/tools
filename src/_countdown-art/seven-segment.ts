@@ -1,4 +1,4 @@
-import { html, svg, SVGTemplateResult, TemplateResult } from 'lit';
+import { html, nothing, svg, SVGTemplateResult, TemplateResult } from 'lit';
 import { CountdownUnits, describeCountdown, pad2, wholeUnit } from './countdown-units.js';
 
 type Segment = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g';
@@ -105,15 +105,19 @@ export function sevenSegment(text: string): TemplateResult {
         data-text=${text}><g transform="skewX(-6)">${shapes}</g></svg>`;
 }
 
-/** Retro LED readout: "12 DAYS 07:54:39". */
-export function ledCountdown(units: CountdownUnits, options: { label?: string } = {}): TemplateResult {
+/** Retro LED readout: "12 DAYS 07:54:39", or just the time with `hideDays`. */
+export function ledCountdown(
+    units: CountdownUnits,
+    options: { label?: string; hideDays?: boolean } = {},
+): TemplateResult {
     const days = wholeUnit(units.days);
     const time = `${pad2(units.hours)}:${pad2(units.minutes)}:${pad2(units.seconds)}`;
+    const dayGroup = html`${sevenSegment(String(days))}
+        <span class="ca-led-unit">${days === 1 ? 'DAY' : 'DAYS'}</span>`;
     return html`<div class="ca-timer" role="timer" aria-live="off" aria-atomic="true">
-        <span class="ca-sr-only">${describeCountdown(units, options.label)}</span>
+        <span class="ca-sr-only">${describeCountdown(units, options.label, options.hideDays)}</span>
         <div class="ca-led" aria-hidden="true">
-            ${sevenSegment(String(days))}
-            <span class="ca-led-unit">${days === 1 ? 'DAY' : 'DAYS'}</span>
+            ${options.hideDays ? nothing : dayGroup}
             ${sevenSegment(time)}
         </div>
     </div>`;
