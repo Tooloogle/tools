@@ -263,11 +263,13 @@ export class CountdownTimer extends WebComponentBase {
             })}
             <div class="space-y-4">
                 ${this.renderDisplay()}
-                ${this.renderSetup()}
-                <p class="text-center text-sm text-gray-600 dark:text-gray-400">
-                    Start from a link with <code class="whitespace-nowrap">?minutes=5</code>
-                    or <code class="whitespace-nowrap">?h=1&m=30&s=15</code>
-                </p>
+                <div class="space-y-4" ?inert=${this.fullscreen.active}>
+                    ${this.renderSetup()}
+                    <p class="text-center text-sm text-gray-600 dark:text-gray-400">
+                        Start from a link with <code class="whitespace-nowrap">?minutes=5</code>
+                        or <code class="whitespace-nowrap">?h=1&m=30&s=15</code>
+                    </p>
+                </div>
             </div>
         `;
     }

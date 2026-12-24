@@ -17,6 +17,8 @@ class FakeAudioContext {
     destination = {};
     onstatechange: (() => void) | null = null;
     outputs: FakeOutput[] = [];
+    /** Oscillators not yet stopped early; these would stay alive until their scheduled stop. */
+    pending = 0;
 
     constructor() {
         FakeAudioContext.current = this;
@@ -39,12 +41,18 @@ class FakeAudioContext {
 
     createOscillator() {
         let output: FakeOutput;
+        this.pending++;
         return {
             type: '',
             frequency: { value: 0 },
             connect: (node: FakeOutput) => { output = node; },
+            disconnect: () => undefined,
             start: (at: number) => { output.beeps.push(at); },
-            stop: () => undefined,
+            stop: (at?: number) => {
+                if (at === undefined) {
+                    this.pending--;
+                }
+            },
         };
     }
 
@@ -130,12 +138,15 @@ describe('countdown-timer finish alerts', () => {
         jest.advanceTimersByTime(20_000);
         await click(component, primary);
         expect(audio.alarms).toEqual([]);
+        expect(audio.pending).toBe(0);
 
         await click(component, primary);
         expect(audio.alarms).toEqual([40]);
+        expect(audio.pending).toBe(15);
 
         await click(component, 'button[data-action="reset"]');
         expect(audio.alarms).toEqual([]);
+        expect(audio.pending).toBe(0);
     });
 
     it('does not ring twice when the scheduled alarm has already sounded', async () => {
@@ -248,6 +259,16 @@ describe('countdown-timer finish alerts', () => {
 
         expect(localStorage.getItem(NOTIFY_STORAGE_KEY)).toBe('on');
         expect(FakeNotification.shown).toEqual(["Time's up!"]);
+    });
+
+    it('clears the notification option when the permission request fails', async () => {
+        FakeNotification.requestPermission.mockImplementationOnce(() => Promise.reject(new Error('unavailable')));
+        const component = await mount();
+        await click(component, 'input[name="notify"]');
+        await component.updateComplete;
+
+        expect(find<HTMLInputElement>(component, 'input[name="notify"]')!.checked).toBe(false);
+        expect(find(component, '[role="alert"]')!.textContent).toContain('not allowed');
     });
 
     it('unchecks the notification option and explains when permission is refused', async () => {

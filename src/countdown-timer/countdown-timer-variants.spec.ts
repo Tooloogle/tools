@@ -83,6 +83,8 @@ describe('countdown-timer styles and fullscreen', () => {
         expect(find(component, inDisplay)).toBeNull();
 
         await click(component, '.ca-fs-button');
+        const setupInert = () => find(component, 'form')!.closest('[inert]') !== null;
+        expect(setupInert()).toBe(true);
         await click(component, inDisplay);
         expect(component.isRunning).toBe(true);
         await click(component, inDisplay);
@@ -90,5 +92,6 @@ describe('countdown-timer styles and fullscreen', () => {
 
         await click(component, '.ca-fs-button');
         expect(find(component, inDisplay)).toBeNull();
+        expect(setupInert()).toBe(false);
     });
 });

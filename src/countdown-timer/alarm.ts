@@ -16,6 +16,7 @@ function audioContextClass(): AudioContextClass | undefined {
 export class Alarm {
     private context: AudioContext | null = null;
     private output: GainNode | null = null;
+    private oscillators: OscillatorNode[] = [];
     private startsAt = 0;
 
     constructor(private readonly onStateChange: () => void) {}
@@ -64,7 +65,13 @@ export class Alarm {
     }
 
     cancel(): void {
-        // Disconnecting the shared output silences every beep, pending or playing.
+        // Disconnecting alone would keep pending oscillators alive until their scheduled stop.
+        for (const oscillator of this.oscillators) {
+            oscillator.stop();
+            oscillator.disconnect();
+        }
+
+        this.oscillators = [];
         this.output?.disconnect();
         this.output = null;
     }
@@ -85,5 +92,6 @@ export class Alarm {
         oscillator.connect(output);
         oscillator.start(at);
         oscillator.stop(at + BEEP_SECONDS);
+        this.oscillators.push(oscillator);
     }
 }

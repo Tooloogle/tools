@@ -104,7 +104,7 @@ export class FinishAlerts implements ReactiveController {
     async setNotify(on: boolean): Promise<void> {
         const request = ++this.notifyRequest;
         this.notifyPending = on;
-        const granted = on && await Notification.requestPermission() === 'granted';
+        const granted = on && await this.requestPermission();
         if (request !== this.notifyRequest) {
             return;
         }
@@ -114,6 +114,14 @@ export class FinishAlerts implements ReactiveController {
         this.notifyDenied = on && !granted;
         this.notifyChoice.set(granted ? 'on' : 'off');
         this.host.requestUpdate();
+    }
+
+    private async requestPermission(): Promise<boolean> {
+        try {
+            return await Notification.requestPermission() === 'granted';
+        } catch {
+            return false;
+        }
     }
 
     private startAudio(): void {
