@@ -1,0 +1,16 @@
+/* Flashes under 3 times a second and stops within 5 seconds (WCAG 2.2.2, 2.3.1). */
+.timer-finished {
+    animation: timer-flash 1s ease-in-out 5;
+}
+
+@keyframes timer-flash {
+    50% {
+        opacity: 0.2;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .timer-finished {
+        animation: none;
+    }
+}

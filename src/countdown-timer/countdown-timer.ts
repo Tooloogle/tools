@@ -1,8 +1,10 @@
-import { html, TemplateResult } from 'lit';
+import { html, nothing, TemplateResult } from 'lit';
 import { WebComponentBase } from '../_web-component/WebComponentBase.js';
 import countdownTimerStyles from './countdown-timer.css.js';
 import { customElement, property, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { isBrowser } from '../_utils/DomUtils.js';
+import { FinishAlerts } from './finish-alerts.js';
 import {
     createTimer,
     durationFrom,
@@ -41,7 +43,10 @@ export class CountdownTimer extends WebComponentBase {
     @property({ type: Boolean }) isRunning = false;
     @state() private timer = createTimer(DEFAULT_DURATION_MS);
     @state() private fields = toTimeFields(DEFAULT_DURATION_MS);
-    private intervalId: number | null = null;
+    private readonly alerts = new FinishAlerts(this);
+    private intervalId: number | undefined;
+    private finishId: number | undefined;
+    private scheduledEnd = 0;
     private queryRead = false;
 
     override connectedCallback() {
@@ -62,7 +67,7 @@ export class CountdownTimer extends WebComponentBase {
 
     override disconnectedCallback() {
         super.disconnectedCallback();
-        this.syncInterval();
+        this.syncTicking();
     }
 
     private startFromQuery() {
@@ -75,6 +80,7 @@ export class CountdownTimer extends WebComponentBase {
         if (duration > 0) {
             this.load(duration);
             this.apply(startTimer(this.timer, Date.now()));
+            this.alerts.autoStart();
         }
     }
 
@@ -83,7 +89,8 @@ export class CountdownTimer extends WebComponentBase {
         this.isRunning = timer.status === 'running';
         this.targetTime = timer.endsAt;
         this.display = formatTime(timeLeft(timer, Date.now()));
-        this.syncInterval();
+        this.alerts.update(timer, this.display);
+        this.syncTicking();
     }
 
     private load(duration: number) {
@@ -91,13 +98,19 @@ export class CountdownTimer extends WebComponentBase {
         this.apply(createTimer(duration));
     }
 
-    private syncInterval() {
-        const needed = this.isRunning && this.isConnected;
-        if (needed && this.intervalId === null) {
+    private syncTicking() {
+        const endsAt = this.isRunning && this.isConnected ? this.targetTime : 0;
+        if (endsAt === this.scheduledEnd) {
+            return;
+        }
+
+        this.scheduledEnd = endsAt;
+        window.clearInterval(this.intervalId);
+        window.clearTimeout(this.finishId);
+        if (endsAt) {
             this.intervalId = window.setInterval(this.tick, 100);
-        } else if (!needed && this.intervalId !== null) {
-            window.clearInterval(this.intervalId);
-            this.intervalId = null;
+            // Background tabs can throttle the interval to once a minute; a one-off timeout still ends on time.
+            this.finishId = window.setTimeout(this.tick, endsAt - Date.now() + 10);
         }
     }
 
@@ -107,6 +120,7 @@ export class CountdownTimer extends WebComponentBase {
 
     private onSubmit(event: Event) {
         event.preventDefault();
+        this.alerts.unlock();
         const action = this.isRunning ? pauseTimer : startTimer;
         this.apply(action(this.timer, Date.now()));
     }
@@ -120,6 +134,7 @@ export class CountdownTimer extends WebComponentBase {
 
     private onPreset(event: Event) {
         const { minutes } = (event.currentTarget as HTMLElement).dataset;
+        this.alerts.unlock();
         this.load(durationFrom('0', minutes, '0'));
         this.apply(startTimer(this.timer, Date.now()));
     }
@@ -128,7 +143,20 @@ export class CountdownTimer extends WebComponentBase {
         this.load(this.timer.duration);
     }
 
+    private onSoundChange(event: Event) {
+        this.alerts.setSound((event.target as HTMLInputElement).checked);
+    }
+
+    private onNotifyChange(event: Event) {
+        this.alerts.setNotify((event.target as HTMLInputElement).checked).catch(() => undefined);
+    }
+
+    private onEnableSound() {
+        this.alerts.unlock();
+    }
+
     private onAddMinute() {
+        this.alerts.unlock();
         const timer = extendTimer(this.timer, 60_000, Date.now());
         if (timer.status === 'idle') {
             this.load(timer.duration);
@@ -175,17 +203,49 @@ export class CountdownTimer extends WebComponentBase {
         </div>`;
     }
 
+    private renderAlertOptions(): TemplateResult {
+        const { soundOn, notifyOn, notifyDenied, notifySupported } = this.alerts;
+        const notify = html`<label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" name="notify" .checked=${live(notifyOn)} @change=${this.onNotifyChange} />
+            Notify me
+        </label>`;
+        const denied = html`<p class="text-center text-sm text-red-600 dark:text-red-400" role="alert">
+            Notifications are not allowed for this site.
+        </p>`;
+        return html`
+            <div class="flex flex-wrap justify-center gap-4 text-sm text-gray-600 dark:text-gray-400">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" name="sound" .checked=${live(soundOn)} @change=${this.onSoundChange} />
+                    Alarm sound
+                </label>
+                ${notifySupported ? notify : nothing}
+            </div>
+            ${notifyDenied ? denied : nothing}`;
+    }
+
+    private renderDisplay(): TemplateResult {
+        const finished = this.timer.status === 'finished';
+        const color = finished
+            ? 'timer-finished text-red-600 dark:text-red-400'
+            : 'text-blue-600 dark:text-blue-400';
+        const enableSound = html`<button type="button" data-action="enable-sound" class="btn btn-blue btn-sm"
+            @click=${this.onEnableSound}>Enable alarm sound</button>`;
+        return html`<div class="text-center">
+            <div class="text-5xl sm:text-6xl font-mono font-bold ${color}" role="timer"
+                aria-live="off">${this.display}</div>
+            <p class="mt-2 min-h-7 text-lg font-semibold text-red-600 dark:text-red-400"
+                role="status">${finished ? "Time's up!" : ''}</p>
+            ${this.alerts.soundBlocked ? enableSound : nothing}
+        </div>`;
+    }
+
     override render() {
         return html`
             <div class="space-y-4">
-                <div class="text-center">
-                    <div class="text-5xl sm:text-6xl font-mono font-bold text-blue-600 dark:text-blue-400" role="timer"
-                        aria-live="off">${this.display}</div>
-                    <p class="mt-2 min-h-7 text-lg font-semibold text-green-700 dark:text-green-400"
-                        role="status">${this.timer.status === 'finished' ? "Time's up!" : ''}</p>
-                </div>
+                ${this.renderDisplay()}
                 ${this.renderForm()}
                 ${this.renderPresets()}
+                ${this.renderAlertOptions()}
                 <p class="text-center text-sm text-gray-600 dark:text-gray-400">
                     Start from a link with <code class="whitespace-nowrap">?minutes=5</code>
                     or <code class="whitespace-nowrap">?h=1&m=30&s=15</code>
