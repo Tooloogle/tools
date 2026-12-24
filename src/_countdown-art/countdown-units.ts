@@ -42,9 +42,14 @@ export function pad2(value: number): string {
     return String(wholeUnit(value)).padStart(2, '0');
 }
 
+/** Units to show; `hideDays` suits durations that count hours past 24. */
+export function unitKeys(hideDays = false): readonly UnitKey[] {
+    return hideDays ? UNIT_KEYS.filter(key => key !== 'days') : UNIT_KEYS;
+}
+
 /** Plain-language reading of the countdown for assistive technology. */
-export function describeCountdown(units: CountdownUnits, label?: string): string {
-    const text = UNIT_KEYS.map(key => {
+export function describeCountdown(units: CountdownUnits, label?: string, hideDays = false): string {
+    const text = unitKeys(hideDays).map(key => {
         const value = wholeUnit(units[key]);
         const [one, many] = UNIT_WORDS[key];
         return `${value} ${value === 1 ? one : many}`;
